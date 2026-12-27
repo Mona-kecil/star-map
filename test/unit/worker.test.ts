@@ -264,9 +264,9 @@ test.concurrent("simultaneous polls ask DOKU once, then not again for 10 seconds
   expect(lookups(code)).toBe(2);
 });
 
-test.concurrent("orders older than 2 days are not looked up", async () => {
+test.concurrent("orders older than 30 days are not looked up", async () => {
   const code = await placed();
-  await patch(code, "created_at = created_at - 2 * 86400 - 5");
+  await patch(code, "created_at = created_at - 30 * 86400 - 5");
   await fetch(`${doku.url}/pay?i=${code}`);
   expect(await look(code)).toEqual({ http: 200, status: "pending" });
   expect(lookups(code)).toBe(0);

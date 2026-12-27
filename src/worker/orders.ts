@@ -9,7 +9,7 @@ export type OrderStatus = "pending" | "paid" | "refunded";
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 letters, none that look alike
 const PENDING_PER_HOUR = 10;
 const SECONDS_BETWEEN_CHECKS = 10;
-const CHECK_FOR_SECONDS = 2 * 86_400;
+const CHECK_FOR_SECONDS = 30 * 86_400;
 
 const now = () => Math.floor(Date.now() / 1000);
 /** Also DOKU's invoice number, so it stays within A-Z and 0-9, 30 at most. */
