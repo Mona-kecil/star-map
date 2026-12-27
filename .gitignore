@@ -1,0 +1,5 @@
+dist/
+private/
+samples/*.mp4
+.DS_Store
+.env*
