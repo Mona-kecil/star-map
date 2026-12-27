@@ -112,13 +112,7 @@ export function parseVideo(input: unknown): VideoRequest | null {
   const { names, message, occasion, date, time, city, glow } = input as Record<string, unknown>;
   const who = line(names, LIMITS.names);
   const words = line(message, LIMITS.message);
-  if (
-    !who ||
-    !words ||
-    !isDate(date) ||
-    typeof time !== "string" ||
-    !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
-  )
+  if (!who || !words || !isDate(date) || typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
     return null;
   if (!has(OCCASIONS, occasion) || !has(CITIES, city)) return null;
   if (glow !== "auto" && glow !== "none" && !has(CONSTELLATIONS, glow)) return null;

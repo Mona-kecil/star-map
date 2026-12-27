@@ -30,9 +30,7 @@ export const notify = (site, data, tamper = {}) => {
       "request-timestamp": new Date().toISOString().slice(0, 19) + "Z",
     };
   h.signature = signature(h, "/api/doku", body);
-  return fetch(site + "/api/doku", { method: "POST", body, headers: { ...h, ...tamper } }).then(
-    (r) => r.status,
-  );
+  return fetch(site + "/api/doku", { method: "POST", body, headers: { ...h, ...tamper } }).then((r) => r.status);
 };
 export const start = () =>
   new Promise((ok) => {
@@ -41,25 +39,19 @@ export const start = () =>
       .createServer(async (q, r) => {
         let body = "";
         for await (const c of q) body += c;
-        const send = (c, d) =>
-            r.writeHead(c, { "content-type": "application/json" }).end(JSON.stringify(d)),
+        const send = (c, d) => r.writeHead(c, { "content-type": "application/json" }).end(JSON.stringify(d)),
           url = new URL(q.url, "http://x");
         if (url.pathname === "/pay") {
           orders.get(url.searchParams.get("i")).status = "SUCCESS";
           return send(200, {});
         } // buyer paid, but no notification is sent
         if (url.pathname === "/favicon.ico") return r.writeHead(204).end();
-        if (url.pathname === "/page")
-          return r.writeHead(200, { "content-type": "text/html" }).end("<h1>DOKU</h1>");
-        if (
-          q.headers["client-id"] !== ID ||
-          q.headers.signature !== signature(q.headers, url.pathname, body)
-        )
+        if (url.pathname === "/page") return r.writeHead(200, { "content-type": "text/html" }).end("<h1>DOKU</h1>");
+        if (q.headers["client-id"] !== ID || q.headers.signature !== signature(q.headers, url.pathname, body))
           return send(400, { error: { code: "invalid_signature" } });
         if (q.method === "POST" && url.pathname === "/checkout/v1/payment") {
           const { order } = JSON.parse(body);
-          if (!/^[A-Z0-9]{1,30}$/.test(order.invoice_number))
-            return send(400, { error: "invoice" });
+          if (!/^[A-Z0-9]{1,30}$/.test(order.invoice_number)) return send(400, { error: "invoice" });
           orders.set(order.invoice_number, { amount: order.amount, status: "PENDING" });
           return send(200, {
             message: ["SUCCESS"],
@@ -71,11 +63,7 @@ export const start = () =>
           });
         }
         const o = orders.get(url.pathname.split("/").pop());
-        return o
-          ? send(200, message(url.pathname.split("/").pop(), String(o.amount), o.status))
-          : send(404, {});
+        return o ? send(200, message(url.pathname.split("/").pop(), String(o.amount), o.status)) : send(404, {});
       })
-      .listen(0, "127.0.0.1", () =>
-        ok({ url: `http://127.0.0.1:${s.address().port}`, close: () => s.close() }),
-      );
+      .listen(0, "127.0.0.1", () => ok({ url: `http://127.0.0.1:${s.address().port}`, close: () => s.close() }));
   });

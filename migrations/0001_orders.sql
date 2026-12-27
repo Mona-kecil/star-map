@@ -5,6 +5,7 @@ CREATE TABLE orders (
   email TEXT NOT NULL,
   video TEXT NOT NULL,         -- JSON, a VideoRequest from src/lib/video.ts
   source TEXT NOT NULL,        -- the ad's label
+  visitor TEXT NOT NULL,       -- PostHog's anonymous id, or ''
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'refunded')),
   channel TEXT,                -- how it was paid, such as QRIS_DOKU
   created_at INTEGER NOT NULL, -- unix seconds
