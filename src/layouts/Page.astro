@@ -1,0 +1,84 @@
+---
+interface Props {
+  title: string;
+  description: string;
+  noindex?: boolean;
+}
+const { title, description, noindex = false } = Astro.props;
+---
+
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0a1130" />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="preload" href="/fonts/young-serif.woff2" as="font" type="font/woff2" crossorigin />
+    <link
+      rel="preload"
+      href="/fonts/instrument-sans.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>
+
+<style is:global>
+  @font-face {
+    font-family: "Young Serif";
+    font-weight: 400;
+    font-display: swap;
+    src: url("/fonts/young-serif.woff2") format("woff2");
+  }
+  @font-face {
+    font-family: "Instrument Sans";
+    font-weight: 400 700;
+    font-display: swap;
+    src: url("/fonts/instrument-sans.woff2") format("woff2");
+  }
+  :root {
+    --night: #0a1130;
+    --field: #111842;
+    --line: #39427c;
+    --ink: #eef0ff;
+    --soft: #b4b9e0;
+    --warm: #ffc48c;
+    --dark: #231433;
+    --display: "Young Serif", Georgia, serif;
+    --body: "Instrument Sans", system-ui, sans-serif;
+  }
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    font: 17px/1.55 var(--body);
+    color: var(--ink);
+    background: var(--night);
+  }
+  h1,
+  h2 {
+    font-family: var(--display);
+    font-weight: 400;
+    text-wrap: balance;
+    margin: 0;
+  }
+  p {
+    margin: 0;
+    max-width: 52ch;
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 3px solid var(--warm);
+    outline-offset: 3px;
+  }
+</style>

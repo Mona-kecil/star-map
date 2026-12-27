@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Studio Sky Rewind (jangan di-upload)</title>
+    <style>
+      /*FONTS*/
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 28px 20px;
+        font:
+          16px/1.5 "Instrument Sans",
+          system-ui,
+          sans-serif;
+        background: #0a1130;
+        color: #eef0ff;
+      }
+      .w {
+        max-width: 820px;
+        margin: auto;
+        display: grid;
+        grid-template-columns: 300px minmax(0, 1fr);
+        gap: 36px;
+      }
+      canvas {
+        width: 100%;
+        height: auto;
+        border-radius: 16px;
+      }
+      h1 {
+        font:
+          400 28px "Young Serif",
+          serif;
+        margin: 0 0 8px;
+      }
+      textarea {
+        width: 100%;
+        height: 260px;
+        font: inherit;
+        padding: 14px;
+        border-radius: 10px;
+        background: #111842;
+        color: inherit;
+        border: 1px solid #39427c;
+      }
+      button {
+        font: inherit;
+        font-weight: 650;
+        padding: 13px 20px;
+        border: 0;
+        border-radius: 10px;
+        background: #ffc48c;
+        color: #231433;
+        margin: 14px 8px 0 0;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      @media (max-width: 700px) {
+        .w {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="w">
+      <canvas id="c"></canvas>
+      <div>
+        <h1>Studio</h1>
+        <p>Tempel pesan order dari WA di sini, cek dulu tulisannya, terus simpan.</p>
+        <textarea id="o" aria-label="Pesan order"></textarea><button id="v">Simpan video</button
+        ><button id="p">Simpan gambar</button>
+        <p id="n" role="status"></p>
+      </div>
+    </div>
+    <script>
+      /*ASTRO*/
+    </script>
+    <script>
+      /*ENGINE*/
+    </script>
+    <script>
+      const $ = (i) => document.getElementById(i),
+        sky = Sky.create($("c"));
+      let slug = "";
+      function read() {
+        const d = {};
+        for (const m of $("o").value.matchAll(
+          /^\s*(Nama|Momen|Tanggal|Jam|Kota|Rasi|Pesan):[ \t]*(.*?)\s*$/gim,
+        ))
+          d[m[1].toLowerCase()] = m[2];
+        const miss = ["nama", "momen", "tanggal", "jam", "kota", "rasi", "pesan"].filter(
+            (k) => !d[k],
+          ),
+          city = Sky.CITIES.find((c) => c[0] === d.kota),
+          mo = Sky.MOMEN[d.momen],
+          id =
+            d.rasi === "Gak usah" ? "-" : Object.keys(Sky.RASI).find((k) => Sky.RASI[k] === d.rasi);
+        const bad = miss.length
+          ? `Belum ada ${miss.join(", ")}.`
+          : !city
+            ? "Kotanya gak dikenal."
+            : !mo
+              ? "Momennya gak dikenal."
+              : !id
+                ? "Rasinya gak dikenal."
+                : !sky.set({
+                      names: d.nama,
+                      momen: d.momen,
+                      date: d.tanggal,
+                      time: d.jam,
+                      city: d.kota,
+                      rasi: id,
+                      msg: d.pesan,
+                    })
+                  ? "Tanggalnya gak kebaca."
+                  : "";
+        $("v").disabled = $("p").disabled = !!bad;
+        $("n").textContent = $("o").value.trim() ? bad || "Siap disimpan." : "";
+        slug = `sky-rewind-${(d.nama || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+        if (!bad) sky.still();
+        return !bad;
+      }
+      const save = (b, x) => {
+        const a = document.createElement("a");
+        a.download = `${slug}.${x}`;
+        a.href = URL.createObjectURL(b);
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+      };
+      $("o").oninput = read;
+      $("p").onclick = () => {
+        if (read()) $("c").toBlob((b) => save(b, "png"));
+      };
+      $("v").onclick = () => {
+        if (!read()) return;
+        const type = ["video/mp4;codecs=avc1.640028", "video/mp4"].find(
+          (x) => window.MediaRecorder && MediaRecorder.isTypeSupported(x),
+        );
+        if (!type) {
+          $("n").textContent = "Browser ini gak bisa nyimpen MP4, pake Chrome terbaru.";
+          return;
+        }
+        const r = new MediaRecorder($("c").captureStream(30), {
+            mimeType: type,
+            videoBitsPerSecond: 1e7,
+          }),
+          q = [],
+          lock = (v) => ["o", "v", "p"].forEach((i) => ($(i).disabled = v));
+        r.ondataavailable = (e) => e.data.size && q.push(e.data);
+        r.onstop = () => {
+          save(new Blob(q, { type }), "mp4");
+          lock(false);
+          $("n").textContent = "Videonya udah kesimpen.";
+        };
+        lock(true);
+        $("n").textContent = "Lagi direkam 14 detik, jangan pindah tab dulu.";
+        sky.first();
+        r.start();
+        sky.play(() => setTimeout(() => r.stop(), 200));
+      };
+      $("v").disabled = $("p").disabled = true;
+    </script>
+  </body>
+</html>

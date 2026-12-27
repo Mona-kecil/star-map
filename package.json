@@ -1,0 +1,30 @@
+{
+  "name": "star-map",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "check": "vp check && astro check && tsc --noEmit -p src/worker",
+    "test": "vp test run",
+    "e2e": "node test/e2e/run.mjs",
+    "dev:doku": "astro build && wrangler d1 migrations apply star-map --local && CLOUDFLARE_INCLUDE_PROCESS_ENV=true deadbolt run --env-file doku.sandbox.env -- wrangler dev"
+  },
+  "dependencies": {
+    "astro": "^7.5.3",
+    "astronomy-engine": "^2.1.19"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "typescript": "^6.0.3",
+    "vite-plus": "^1.12.0",
+    "wrangler": "^4.177.0"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.23.0"
+}

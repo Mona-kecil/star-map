@@ -1,5 +1,11 @@
 dist/
 private/
+node_modules/
+.astro/
+.wrangler/
+.dev.vars*
 samples/*.mp4
+test/shots/
 .DS_Store
-.env*
+.env
+.env.*
