@@ -162,6 +162,7 @@ async function fillSky(page, { names, message, nights = ONE_NIGHT }) {
     await row(moment).locator("[name=date]").fill(date);
     await row(moment).locator("[name=city]").selectOption(city);
   }
+  await page.locator("[name=frame][value=macan]").check();
   await page.fill("#names", names);
   await page.fill("#message", message);
 }
@@ -265,7 +266,8 @@ async function desktop(site) {
   await download.saveAs(file);
   const { size } = statSync(file);
   check("desktop: #save-video downloads the video", size > 100_000, `${download.suggestedFilename()}, ${size} bytes`);
-  await probe("desktop", file, 14);
+  const night = { moment: "jadian", date: "2025-02-14", time: "20:00", city: "Yogyakarta", glow: "auto" };
+  await probe("desktop", file, await seconds({ nights: [night] }));
 }
 
 /** Buys a video of three nights and a reunion that is still to come. */
@@ -294,6 +296,7 @@ async function nights(site) {
   const code = await order(page, site, who, "click");
   const video = {
     template: "pasangan",
+    frame: "pink",
     names: who.names,
     message: who.message,
     nights: who.nights.map(([moment, date, city]) => ({ moment, date, time: "20:00", city, glow: "auto" })),
@@ -325,7 +328,10 @@ async function phone(site) {
   await page.goto(`${site}/?untuk=ibu`);
   await painted(page);
   check("phone: the preview canvas is drawn", true);
-  check("phone: /?untuk=ibu opens the Ibu gift", await page.getByRole("heading", { name: "Malam Ibu" }).isVisible());
+  check(
+    "phone: /?untuk=ibu opens the Ibu gift",
+    await page.getByRole("heading", { name: "Photobox buat Ibu" }).isVisible(),
+  );
   await fits(page, "phone: /?untuk=ibu does not scroll sideways");
   await page.screenshot({ path: "test/shots/phone-landing.png", fullPage: true });
   const who = {
@@ -393,6 +399,7 @@ async function privacy(site) {
     });
   const video = {
     template: "pasangan",
+    frame: "pink",
     names: "Sekar & Bagas",
     message: "rahasia cuma buat kamu",
     nights: [{ moment: "jadian", date: "2025-02-14", time: "20:00", city: "Yogyakarta", glow: "auto" }],

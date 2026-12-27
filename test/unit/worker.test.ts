@@ -13,7 +13,13 @@ const { Miniflare, convertV4MiniflareOptions } = fromWrangler("miniflare");
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 const night = { moment: "jadian", date: "2025-02-14", time: "20:00", city: "Yogyakarta", glow: "auto" };
-const video = { template: "pasangan", names: "Rani & Dimas", message: "jauh dikit gak papa", nights: [night] };
+const video = {
+  template: "pasangan",
+  frame: "pink",
+  names: "Rani & Dimas",
+  message: "jauh dikit gak papa",
+  nights: [night],
+};
 
 type Event = { api_key: string; event: string; distinct_id: string; properties: Record<string, unknown> };
 const events: Event[] = [];

@@ -53,6 +53,16 @@ export const TEMPLATES = {
 } as const satisfies Record<string, { label: string; moments: readonly MomentId[] }>;
 export type TemplateId = keyof typeof TEMPLATES;
 
+/** The strips the photos are printed on. */
+export const FRAMES = {
+  putih: "Putih polos",
+  pink: "Pink hati",
+  macan: "Macan pink",
+  biru: "Biru bintang",
+  hitam: "Item kilau",
+} as const;
+export type FrameId = keyof typeof FRAMES;
+
 /** Constellations that get a name. Order is the order of the menu. */
 export const CONSTELLATIONS = {
   Ari: "Aries",
@@ -99,6 +109,7 @@ export type Night = {
 
 export type VideoRequest = {
   template: TemplateId;
+  frame: FrameId;
   names: string;
   message: string;
   /** Oldest first. A "ketemu_lagi" night, the only kind still to come, is therefore last. */
@@ -153,10 +164,10 @@ function parseNight(input: unknown, offered: readonly MomentId[], fresh: boolean
  */
 export function parseVideo(input: unknown, { fresh = false } = {}): VideoRequest | null {
   if (typeof input !== "object" || input === null) return null;
-  const { template, names, message, nights } = input as Record<string, unknown>;
+  const { template, frame, names, message, nights } = input as Record<string, unknown>;
   const who = line(names, LIMITS.names);
   const words = line(message, LIMITS.message);
-  if (!who || !words || !has(TEMPLATES, template)) return null;
+  if (!who || !words || !has(TEMPLATES, template) || !has(FRAMES, frame)) return null;
   if (!Array.isArray(nights) || nights.length > LIMITS.nights + 1) return null;
 
   const parsed: Night[] = [];
@@ -172,5 +183,5 @@ export function parseVideo(input: unknown, { fresh = false } = {}): VideoRequest
   if (past < 1 || past > LIMITS.nights) return null;
   // The video ends on the reunion, so nothing may come after it.
   if (again >= 0 && again !== parsed.length - 1) return null;
-  return { template, names: who, message: words, nights: parsed };
+  return { template, frame, names: who, message: words, nights: parsed };
 }

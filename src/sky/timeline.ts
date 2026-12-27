@@ -3,9 +3,8 @@ import { MakeTime, SiderealTime } from "astronomy-engine";
 import { CITIES, type ConstellationId, instant, type MomentId, type Night, type VideoRequest } from "../lib/video";
 import { observe, type Vec3 } from "./observe";
 
-/** Seconds. A video of one past night and nothing after it has a longer rewind, and no travel. */
-const SECONDS = { opening: 1.3, rewind: 4.8, stay: 2.5, travel: 1.7, finale: 4.5 };
-const SOLO = { rewind: 8, finale: 4.7 };
+/** Seconds. The strips drop out at the end, once every night has been snapped. */
+const SECONDS = { opening: 1.2, rewind: 4.2, travel: 1.5, stay: 2.4, print: 5.4 };
 
 const FAVOURITES: ConstellationId[] = ["Ori", "Sco", "Cru", "Leo", "Tau", "Gem", "Peg", "Sgr", "Cen"];
 const TAU = 2 * Math.PI;
@@ -18,7 +17,7 @@ type Tilt = { axis: Vec3; angle: number };
 type Sky = NonNullable<ReturnType<typeof observe>>;
 
 export type Stop = {
-  /** Seconds into the video when the sky arrives here, and when it leaves or the video ends. */
+  /** Seconds into the video when the sky arrives here, and when it leaves or the strips come. */
   start: number;
   end: number;
   /** Null for the closing "malam ini", which is not one of the request's nights. */
@@ -38,10 +37,11 @@ export type Stop = {
 export type Timeline = {
   /** Seconds of "malam ini" before the sky starts to move. */
   opening: number;
+  /** The strips drop out when the last stop ends. */
   duration: number;
   /** When the video was made, in UTC milliseconds. */
   now: number;
-  /** One per night, oldest first, plus tonight when there is no "ketemu_lagi". A lone past night is the only stop. */
+  /** One per night, oldest first, plus tonight when there is no "ketemu_lagi". */
   stops: Stop[];
 };
 
@@ -100,8 +100,7 @@ export function timeline({ nights }: VideoRequest, now = new Date()): Timeline |
     ({ moment, glow, ...night }) => ({ moment, night, glow }),
   );
   const reunion = last.moment === "ketemu_lagi";
-  const solo = sorted.length === 1 && !reunion;
-  if (!solo && !reunion) {
+  if (!reunion) {
     // Tonight at 20:00, on the calendar of the city of the last night.
     const date = new Date(+now + CITIES[last.city].utc * 3_600_000).toISOString().slice(0, 10);
     const glow = sorted.every((night) => night.glow === "none") ? "none" : "auto";
@@ -119,8 +118,8 @@ export function timeline({ nights }: VideoRequest, now = new Date()): Timeline |
   let clock = SECONDS.opening;
   const stops = places.map(({ moment, night }, i): Stop => {
     const sky = skies[i]!;
-    const start = clock + (i ? SECONDS.travel : solo ? SOLO.rewind : SECONDS.rewind);
-    const end = start + (i < places.length - 1 ? SECONDS.stay : solo ? SOLO.finale : SECONDS.finale);
+    const start = clock + (i ? SECONDS.travel : SECONDS.rewind);
+    const end = start + SECONDS.stay;
     clock = end;
 
     let spin: number;
@@ -139,7 +138,7 @@ export function timeline({ nights }: VideoRequest, now = new Date()): Timeline |
     return { start, end, moment, night, sky, pick: lit[i]!, spin, tilt };
   });
 
-  return { opening: SECONDS.opening, duration: clock, now: +now, stops };
+  return { opening: SECONDS.opening, duration: clock + SECONDS.print, now: +now, stops };
 }
 
 /** The turning sky at `t` seconds. */

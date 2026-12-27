@@ -31,8 +31,8 @@ export const videoPath = (code: string) => `/video?k=${code}`;
  */
 export type AnalyticsEvents = {
   /** `nights` is how many, and `city` is the first night's. */
-  sky_played: { template: string; nights: number; city: string };
-  order_started: { template: string; nights: number; city: string; price: number };
+  sky_played: { template: string; frame: string; nights: number; city: string };
+  order_started: { template: string; frame: string; nights: number; city: string; price: number };
   order_failed: { reason: string };
   /** Sent by the Worker, once per order. */
   order_paid: { price: number; channel: string | null; source: string };

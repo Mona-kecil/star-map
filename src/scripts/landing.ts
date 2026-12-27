@@ -3,6 +3,7 @@ import { type OrderInput, type OrderReply, type ShopReply, SOURCE } from "../lib
 import {
   type CityName,
   CONSTELLATIONS,
+  type FrameId,
   LIMITS,
   type MomentId,
   MOMENTS,
@@ -13,11 +14,11 @@ import {
   TEMPLATES,
   type VideoRequest,
 } from "../lib/video";
-import { drawPhoto } from "../sky/photo";
+import { context, paintSwatch, printStrip, sticker, type StickerId } from "../sky/booth";
+import { placePhoto } from "../sky/photo";
 import { createSky, fontsReady } from "../sky/sky";
 import { track, visitorId } from "./analytics";
 import { byId } from "./dom";
-import { hang } from "./thread";
 
 const input = (id: string) => byId<HTMLInputElement>(id);
 
@@ -70,16 +71,26 @@ const PLACEHOLDERS: Record<TemplateId, { names: string; message: string }> = {
   ibu: { names: "Ibu & Rani", message: "makasih udah jadi Ibuku" },
 };
 
+/** The frame each gift starts with, until the visitor picks one. */
+const FRAME: Record<TemplateId, FrameId> = { pasangan: "pink", ibu: "biru" };
+let framed: FrameId | null = null;
+
 let template: TemplateId = top.dataset.template === "ibu" ? "ibu" : "pasangan";
 
 const request = (): VideoRequest => ({
   template,
+  frame: framed ?? FRAME[template],
   names: names.value.trim() || names.placeholder,
   message: message.value.trim() || message.placeholder,
   nights: drafts[template],
 });
 /** What analytics may know about a request. */
-const about = ({ template, nights }: VideoRequest) => ({ template, nights: nights.length, city: nights[0]!.city });
+const about = ({ template, frame, nights }: VideoRequest) => ({
+  template,
+  frame,
+  nights: nights.length,
+  city: nights[0]!.city,
+});
 
 const isAhead = ({ moment }: Night) => moment === "ketemu_lagi";
 const rowOf = (moment: MomentId) => rows.querySelector<HTMLFieldSetElement>(`[data-moment="${moment}"]`);
@@ -92,41 +103,37 @@ function sync() {
   const scene = sky.set(video);
   if (!scene) return null;
 
-  const photos = scene.stops.map((stop) => {
-    const photo = copyOf("photo");
-    const canvas = photo.querySelector("canvas")!;
-    drawPhoto(canvas, stop);
-    photo.querySelector("figcaption")!.textContent = stop.caption;
+  for (const { moment, photo, stamp, up, pick } of scene.stops) {
+    const row = moment && rowOf(moment);
+    if (!row) continue;
+    placePhoto(context(row.querySelector("canvas")!), photo, stamp, [0, 0, 400, 400]);
+    const glow = row.querySelector<HTMLSelectElement>("[name=glow]")!;
+    glow.replaceChildren(...up.map((id) => new Option(CONSTELLATIONS[id], id)), new Option("Gak usah", "none"));
+    glow.value = pick ?? "none";
+  }
 
-    const row = stop.moment && rowOf(stop.moment);
-    if (row) {
-      row.querySelector("canvas")!.getContext("2d")!.drawImage(canvas, 0, 0);
-      const glow = row.querySelector<HTMLSelectElement>("[name=glow]")!;
-      glow.replaceChildren(...stop.up.map((id) => new Option(CONSTELLATIONS[id], id)), new Option("Gak usah", "none"));
-      glow.value = stop.pick ?? "none";
-    }
-    return photo;
-  });
-  byId("photos").replaceChildren(...photos);
-  hang();
+  // The strips at the top never carry the buyer's names. Those come on the video.
+  const show = (id: string, frame: FrameId) => {
+    const print = printStrip(scene.stops, PLACEHOLDERS[template].names, "Sky Rewind", frame);
+    const canvas = byId<HTMLCanvasElement>(id);
+    canvas.width = print.width;
+    canvas.height = print.height;
+    context(canvas).drawImage(print, 0, 0);
+  };
+  show("strip-front", video.frame);
+  show("strip-back", video.frame === "putih" ? "pink" : "putih");
   byId("seconds").textContent = String(Math.round(scene.duration));
 
   clean.set(video);
   clean.still();
   const thumb = byId<HTMLCanvasElement>("thumb");
-  thumb.getContext("2d")!.drawImage(clean.canvas, 0, 0, thumb.width, thumb.height);
+  context(thumb).drawImage(clean.canvas, 0, 0, thumb.width, thumb.height);
 
   // The newest night that has happened is the one the page talks about.
-  const index = scene.stops.findLastIndex(({ moment }) => moment && moment !== "ketemu_lagi");
-  const stop = scene.stops[index]!;
-  clean.still(index);
+  const stop = scene.stops.findLast(({ moment }) => moment && moment !== "ketemu_lagi")!;
   const zoom = byId<HTMLCanvasElement>("zoom");
-  const [x, y] = clean.spot(index);
-  const r = 230;
-  const cx = Math.min(1020 - r, Math.max(60 + r, x));
-  const cy = Math.min(1195 - r, Math.max(235 + r, y + 25));
-  zoom.getContext("2d")!.drawImage(clean.canvas, cx - r, cy - r, 2 * r, 2 * r, 0, 0, zoom.width, zoom.height);
-  byId("zoom-caption").textContent = `${stop.caption}, ${stop.date}`;
+  placePhoto(context(zoom), stop.photo, stop.stamp, [0, 0, zoom.width, zoom.height]);
+  byId("zoom-caption").textContent = `${stop.caption}, ${stop.pick ? CONSTELLATIONS[stop.pick] : stop.date}`;
   const city = video.nights.find(({ moment }) => moment === stop.moment)!.city.toLowerCase();
   byId("said").textContent = `${template === "ibu" ? "Bu, " : ""}ini langit ${city} di ${stop.caption}`;
   return { video, scene };
@@ -209,6 +216,7 @@ function useTemplate(next: TemplateId) {
   for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === next));
   names.placeholder = PLACEHOLDERS[next].names;
   message.placeholder = PLACEHOLDERS[next].message;
+  form.querySelector<HTMLInputElement>(`[name=frame][value=${framed ?? FRAME[next]}]`)!.checked = true;
   out.textContent = "";
   showNights();
 }
@@ -235,6 +243,8 @@ form.addEventListener("input", (event) => {
   out.textContent = "";
   // The email is not on the video, so typing it leaves the preview playing.
   if (event.target === email) return;
+  const { name, value } = event.target as HTMLInputElement;
+  if (name === "frame") framed = value as FrameId;
   clearTimeout(debounce);
   debounce = setTimeout(redraw, 180);
 });
@@ -259,7 +269,11 @@ byId("go").addEventListener("click", () => {
   playAsked();
 });
 byId("again").addEventListener("click", playAsked);
-addEventListener("resize", hang);
+
+for (const swatch of document.querySelectorAll<HTMLCanvasElement>("[data-frame]"))
+  paintSwatch(swatch, swatch.dataset.frame as FrameId);
+for (const canvas of document.querySelectorAll<HTMLCanvasElement>("[data-sticker]"))
+  sticker(context(canvas), canvas.dataset.sticker as StickerId, 88, 86, 146, -0.15);
 
 useTemplate(template);
 redraw();

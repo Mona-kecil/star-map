@@ -206,7 +206,7 @@ function record(type: string) {
   };
   report();
   ticker = setInterval(report, 1000);
-  sky.first();
+  sky.still(0);
   recorder.start();
   // A short tail so the last frame makes it into the file.
   sky.play(() => setTimeout(stop, 200));

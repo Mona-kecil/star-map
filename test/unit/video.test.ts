@@ -6,7 +6,13 @@ beforeEach(() => void vi.useFakeTimers({ now: new Date(NOW) }));
 afterEach(() => void vi.useRealTimers());
 
 const night = { moment: "jadian", date: "2025-02-14", time: "20:00", city: "Yogyakarta", glow: "auto" };
-const good = { template: "pasangan", names: "Rani & Dimas", message: "jauh dikit gak papa", nights: [night] };
+const good = {
+  template: "pasangan",
+  frame: "pink",
+  names: "Rani & Dimas",
+  message: "jauh dikit gak papa",
+  nights: [night],
+};
 const born = { ...night, moment: "lahir_kamu", date: "2002-03-09" };
 const me = { ...night, moment: "lahir_aku", date: "2003-07-21" };
 const reunion = { ...night, moment: "ketemu_lagi", date: "2027-06-12" };
@@ -22,6 +28,8 @@ test.each([
   ["no names", { names: " " }],
   ["names too long", { names: "a".repeat(33) }],
   ["an unknown template", { template: "bapak" }],
+  ["an unknown frame", { frame: "emas" }],
+  ["a built-in object key as a frame", { frame: "constructor" }],
   ["a built-in object key as a template", { template: "constructor" }],
   ["nights that are not a list", { nights: night }],
   ["no nights", { nights: [] }],

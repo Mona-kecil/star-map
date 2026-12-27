@@ -78,10 +78,18 @@ import Page from "../layouts/Page.astro";
 </script>
 
 <style>
+  :global(html) {
+    background: #8d0a26;
+  }
+  :global(body) {
+    min-height: 100vh;
+    background: var(--curtain);
+    color: #fff;
+  }
   main {
     max-width: 420px;
     margin: auto;
-    padding: 0 20px 56px;
+    padding: 0 20px 64px;
     text-align: center;
   }
   .brand {
@@ -93,53 +101,50 @@ import Page from "../layouts/Page.astro";
   .keep {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-    justify-items: stretch;
+    gap: 20px;
   }
   section {
     padding-top: 20px;
   }
   h1 {
-    font-size: clamp(1.7rem, 7vw, 2.2rem);
-    line-height: 1.15;
+    font-size: clamp(2rem, 9vw, 2.7rem);
+    text-shadow: 0 0.06em 0 var(--wine);
   }
   p {
     margin-inline: auto;
-    color: var(--soft);
+    font-weight: 550;
   }
-  canvas {
-    margin-top: 8px;
+  #sky {
+    margin-top: 6px;
+    border: 5px solid #fffdfb;
+    border-radius: 16px;
+    box-shadow: 0 24px 44px -12px #3a0210;
+  }
+  .link {
+    margin: -8px auto 0;
   }
   .warn {
-    color: var(--warm);
+    color: var(--butter);
   }
   #progress:empty {
     display: none;
   }
-  .quiet,
-  .quiet:hover,
-  .quiet:disabled {
-    background: var(--field);
-    color: var(--ink);
-    border: 1px solid var(--line);
-  }
-  .quiet:hover:enabled,
-  a.quiet:hover {
-    border-color: var(--warm);
-  }
   .keep {
-    border-top: 1px solid var(--line);
-    margin-top: 32px;
-    padding-top: 24px;
+    border-top: 2px dashed #ffffff80;
+    margin-top: 40px;
+    padding-top: 28px;
   }
   input {
     font: inherit;
-    font-size: 15px;
+    font-size: 16px;
     color: var(--ink);
-    background: var(--field);
-    border: 1px solid var(--line);
-    border-radius: 10px;
+    background: #fff;
+    border: 2px solid var(--line);
+    border-radius: 11px;
     padding: 12px;
     width: 100%;
+  }
+  :focus-visible {
+    outline-color: #fff;
   }
 </style>

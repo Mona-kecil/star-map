@@ -9,7 +9,13 @@ const surabaya: Night = { moment: "lahir_kamu", date: "2002-03-09", time: "20:00
 const medan: Night = { moment: "lahir_aku", date: "2003-07-21", time: "02:30", city: "Medan", glow: "auto" };
 const jogja: Night = { moment: "jadian", date: "2025-02-14", time: "20:00", city: "Yogyakarta", glow: "auto" };
 const jayapura: Night = { moment: "ketemu_lagi", date: "2027-06-12", time: "19:00", city: "Jayapura", glow: "auto" };
-const request = (...nights: Night[]): VideoRequest => ({ template: "pasangan", names: "A & B", message: "x", nights });
+const request = (...nights: Night[]): VideoRequest => ({
+  template: "pasangan",
+  frame: "pink",
+  names: "A & B",
+  message: "x",
+  nights,
+});
 const made = (video: VideoRequest) => timeline(video, NOW) as Timeline;
 
 /** The largest distance between where a star is drawn and where astronomy puts it. */
@@ -19,18 +25,12 @@ function drift(line: Timeline, t: number, night: Pick<Night, "date" | "time" | "
   return Math.max(...STARS.map(({ at }) => Math.hypot(...drawn(at).map((value, i) => value - truth(at)[i]!))));
 }
 
-test("one past night is the 14-second video", () => {
-  const line = made(request(jogja));
-  expect(line.opening).toBe(1.3);
-  expect(line.duration).toBe(14);
-  expect(line.stops.map(({ moment, start, end }) => [moment, start, end])).toEqual([["jadian", 9.3, 14]]);
-});
-
 test.each([
-  [1, [jogja, jayapura], 14.8],
-  [2, [surabaya, jogja], 19],
-  [3, [surabaya, medan, jogja], 23.2],
-  [3, [surabaya, medan, jogja, jayapura], 23.2],
+  [1, [jogja], 17.1],
+  [1, [jogja, jayapura], 17.1],
+  [2, [surabaya, jogja], 21],
+  [3, [surabaya, medan, jogja], 24.9],
+  [3, [surabaya, medan, jogja, jayapura], 24.9],
 ])("%i past nights: %s", (_, nights, duration) => {
   const line = made(request(...nights));
   expect(line.duration).toBeCloseTo(duration, 9);
