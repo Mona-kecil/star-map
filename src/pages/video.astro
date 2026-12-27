@@ -1,0 +1,145 @@
+---
+import "../components/controls.css";
+import Page from "../layouts/Page.astro";
+---
+
+<Page title="Video langit kalian, Sky Rewind" description="Video langit kalian dari Sky Rewind." noindex>
+  <main>
+    <a class="brand" href="/">
+      Sky Rewind
+    </a>
+
+    <section id="state-wait" data-state="wait">
+      <h1>Lagi nunggu kabar pembayaran dari DOKU</h1>
+      <p>Biasanya gak lama. Halaman ini ngecek sendiri, jadi tinggal tungguin aja.</p>
+    </section>
+
+    <section id="state-ready" data-state="ready" hidden>
+      <h1>Videonya udah jadi</h1>
+      <canvas id="sky" width="1080" height="1920" role="img" aria-label="Video langit kalian"></canvas>
+      <button class="link" type="button" id="again" disabled>
+        Puter dari awal
+      </button>
+      <p class="warn" id="open-browser" hidden>
+        Buka link ini di Chrome atau Safari ya, di sini videonya belum bisa disimpen. Salin linknya pake tombol di
+        bawah.
+      </p>
+      <button class="btn" type="button" id="save-video" disabled>
+        Simpan video
+      </button>
+      <button class="btn quiet" type="button" id="save-picture" disabled>
+        Simpan gambar
+      </button>
+      <p id="progress" role="status"></p>
+      <button class="btn" type="button" id="share" hidden>
+        Bagiin atau simpan
+      </button>
+    </section>
+
+    <section id="state-unknown" data-state="unknown" hidden>
+      <h1>Videonya gak ketemu</h1>
+      <p>Linknya kayaknya kepotong atau salah. Cek lagi link yang kamu simpen ya.</p>
+      <a class="btn" href="/">
+        Balik ke halaman utama
+      </a>
+    </section>
+
+    <section id="state-refunded" data-state="refunded" hidden>
+      <h1>Uangnya udah dibalikin</h1>
+      <p>Pembayaran buat video ini udah direfund, jadi videonya gak bisa dibuka lagi.</p>
+      <a class="btn" href="/">
+        Balik ke halaman utama
+      </a>
+    </section>
+
+    <section id="state-error" data-state="error" hidden>
+      <h1>Gagal nyambung</h1>
+      <p>Cek internet kamu terus coba lagi ya.</p>
+      <button class="btn" type="button" id="retry">
+        Coba lagi
+      </button>
+    </section>
+
+    <div class="keep" id="keep" hidden>
+      <p class="fine">Simpen link halaman ini, videonya bisa dibuka lagi dari situ.</p>
+      <button class="btn quiet" type="button" id="copy-link">
+        Salin link
+      </button>
+      <a class="btn quiet" id="wa-link" href="https://wa.me/" target="_blank" rel="noopener noreferrer">
+        Kirim link ke WA
+      </a>
+      <input id="link-text" aria-label="Link video" readonly hidden />
+    </div>
+  </main>
+</Page>
+
+<script>
+  import "../scripts/delivery";
+</script>
+
+<style>
+  main {
+    max-width: 420px;
+    margin: auto;
+    padding: 0 20px 56px;
+    text-align: center;
+  }
+  .brand {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+  section,
+  .keep {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    justify-items: stretch;
+  }
+  section {
+    padding-top: 20px;
+  }
+  h1 {
+    font-size: clamp(1.7rem, 7vw, 2.2rem);
+    line-height: 1.15;
+  }
+  p {
+    margin-inline: auto;
+    color: var(--soft);
+  }
+  canvas {
+    margin-top: 8px;
+  }
+  .warn {
+    color: var(--warm);
+  }
+  #progress:empty {
+    display: none;
+  }
+  .quiet,
+  .quiet:hover,
+  .quiet:disabled {
+    background: var(--field);
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  .quiet:hover:enabled,
+  a.quiet:hover {
+    border-color: var(--warm);
+  }
+  .keep {
+    border-top: 1px solid var(--line);
+    margin-top: 32px;
+    padding-top: 24px;
+  }
+  input {
+    font: inherit;
+    font-size: 15px;
+    color: var(--ink);
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    width: 100%;
+  }
+</style>

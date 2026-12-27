@@ -1,0 +1,185 @@
+---
+import Page from "../layouts/Page.astro";
+import { PRICE } from "../lib/video";
+
+const email = "michael@monosodiums.com";
+const price = `Rp${PRICE.toLocaleString("id-ID")}`;
+---
+
+<Page
+  title="Syarat dan ketentuan Sky Rewind"
+  description="Aturan beli video langit malam di Sky Rewind, ditulis pake bahasa biasa."
+>
+  <div class="doc">
+    <header>
+      <a href="/">Sky Rewind</a>
+    </header>
+    <main>
+      <h1>Syarat dan ketentuan</h1>
+      <p class="when">Berlaku mulai 28 Desember 2026</p>
+
+      <div class="gist">
+        <h2>Intinya gini</h2>
+        <p>
+          Sky Rewind bikin video langit malam di tanggal, jam, dan kota yang kamu pilih, buat dikasih ke orang. Bayar
+          sekali {price} lewat DOKU, gak ada langganan. Simpan filenya begitu jadi, dan kalau videonya gak bisa dibikin
+          atau disimpan terus kami gak bisa benerin, uang kamu balik.
+        </p>
+      </div>
+
+      <h2>Siapa yang boleh pake</h2>
+      <p>
+        Sky Rewind dikelola sama Michael Jordan Liu (<a href="https://monosodiums.com">monosodiums</a>). Yang beli dan
+        nyetujuin syarat ini harus udah 18 tahun ke atas.
+      </p>
+
+      <h2>Yang kamu dapet</h2>
+      <p>
+        Video vertikal 14 detik sama satu gambar, dua-duanya dibikin di browser kamu lewat link pribadi. Link itu tetep
+        jalan selama layanan Sky Rewind masih ada, tapi jangan cuma ngandelin link. Simpan filenya di HP atau komputer
+        kamu.
+      </p>
+      <p>Siapa aja yang pegang link pribadinya bisa liat videonya, jadi kirim ke orang yang tepat aja.</p>
+
+      <h2>Soal langitnya</h2>
+      <p>
+        Posisi bintangnya dihitung pake astronomi dari tanggal, jam, dan kota yang kamu isi, terus digambar seolah
+        langitnya cerah. Awan, gedung, dan lampu kota gak ikut dihitung, dan bisa ada selisih kecil, sekitar beberapa
+        detik atau nol koma sekian derajat. Ini astronomi aja, gak ada hubungannya sama astrologi atau ramalan.
+      </p>
+
+      <h2>Harga dan pembayaran</h2>
+      <p>
+        Harganya {price} buat satu video, dibayar sekali lewat DOKU. Gak ada langganan dan gak ada tagihan otomatis.
+        Sebelum bayar, cek lagi nama, pesan, tanggal, jam, kota, sama email kamu.
+      </p>
+
+      <h2>Minta uang balik</h2>
+      <p>
+        Kalau videonya gak bisa dibikin atau gak bisa disimpan, kirim email ke <a href={`mailto:${email}`}>{email}</a>{" "}
+        dalam 7 hari setelah bayar, pake email yang kamu pake pas beli. Kami coba benerin dulu, dan kalau tetep gak bisa
+        uangnya balik penuh terus link videonya kami tutup. Lewat dari 7 hari pun, kalau masalahnya di Sky Rewind
+        kabarin aja, nanti kami bantu.
+      </p>
+
+      <h2>Nama dan pesan yang kamu pake</h2>
+      <p>
+        Kalau kamu pake nama orang lain, pastiin orangnya setuju. Isi nama dan pesan jadi tanggung jawab kamu yang
+        nulis.
+      </p>
+
+      <h2>Videonya boleh diapain</h2>
+      <p>Bebas disimpen, dikirim, dipajang, dibagiin, atau dicetak buat keperluan pribadi. Jangan dijual lagi ya.</p>
+
+      <h2>Yang gak boleh</h2>
+      <ul>
+        <li>Pake Sky Rewind buat hal yang ngelanggar hukum, atau buat ngehina, ngancem, atau ganggu orang.</li>
+        <li>Ngerusak, ngebobol, atau ngebanjirin situsnya pake bot.</li>
+        <li>Nyalin Sky Rewind terus dijual lagi seolah-olah punya kamu.</li>
+      </ul>
+
+      <h2>Kalau ada masalah</h2>
+      <p>
+        Namanya layanan online, kadang bisa error atau gak kebuka. Makanya filenya langsung disimpen aja begitu jadi.
+        Semua yang ditulis di sini gak ngurangin hak kamu sebagai konsumen menurut hukum Indonesia.
+      </p>
+
+      <h2>Data kamu</h2>
+      <p>
+        Data apa yang disimpan, buat apa, dan cara minta hapusnya ada di <a href="/privasi">kebijakan privasi</a>.
+      </p>
+
+      <h2>Kalau syaratnya berubah</h2>
+      <p>
+        Versi barunya kami taruh di halaman ini lengkap sama tanggal berlakunya. Perubahannya gak berlaku mundur, jadi
+        pesanan yang udah dibayar tetep ngikutin syarat waktu kamu bayar.
+      </p>
+
+      <h2>Kalau ada yang gak beres di antara kita</h2>
+      <p>
+        Kabarin dulu ke <a href={`mailto:${email}`}>{email}</a> biar bisa diberesin baik-baik. Syarat ini ngikutin hukum
+        Indonesia.
+      </p>
+    </main>
+    <footer>
+      <span>Sky Rewind dibikin sama monosodiums</span>
+      <nav>
+        <a href="/privasi">Privasi</a>
+        <a href="/syarat" aria-current="page">
+          Syarat
+        </a>
+      </nav>
+    </footer>
+  </div>
+</Page>
+
+<style>
+  .doc {
+    max-width: calc(65ch + 40px);
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+  header {
+    padding: 24px 0 56px;
+  }
+  header a {
+    font: 1.25rem var(--display);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  h1 {
+    font-size: 2.4rem;
+    line-height: 1.15;
+  }
+  h2 {
+    font-size: 1.35rem;
+    line-height: 1.3;
+    margin: 40px 0 12px;
+  }
+  p {
+    max-width: none;
+  }
+  p + p,
+  ul + p {
+    margin-top: 14px;
+  }
+  .when {
+    color: var(--soft);
+    margin-top: 8px;
+  }
+  .gist {
+    margin-top: 32px;
+    padding: 24px 0;
+    border-block: 1px solid var(--line);
+  }
+  .gist h2 {
+    margin-top: 0;
+    color: var(--warm);
+  }
+  ul {
+    margin: 12px 0 0;
+    padding-left: 20px;
+  }
+  li + li {
+    margin-top: 6px;
+  }
+  a {
+    color: var(--warm);
+    text-underline-offset: 3px;
+  }
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-top: 56px;
+    padding: 24px 0 40px;
+    border-top: 1px solid var(--line);
+    color: var(--soft);
+    font-size: 0.9rem;
+  }
+  footer nav {
+    display: flex;
+    gap: 20px;
+  }
+</style>

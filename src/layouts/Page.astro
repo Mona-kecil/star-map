@@ -21,6 +21,9 @@ const { title, description, noindex = false } = Astro.props;
   </head>
   <body>
     <slot />
+    <script>
+      import "../scripts/analytics";
+    </script>
   </body>
 </html>
 

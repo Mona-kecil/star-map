@@ -1,4 +1,498 @@
 ---
+import "../components/controls.css";
+import Page from "../layouts/Page.astro";
+import { CITIES, LIMITS, OCCASIONS, PRICE } from "../lib/video";
+
+const price = `${PRICE / 1000}rb`;
 ---
 
-<p>placeholder</p>
+<Page
+  title="Sky Rewind, video langit di malam kalian jadian"
+  description={`Masukin tanggal jadian kalian, nanti langit malam ini diputer mundur sampe balik ke malam itu. Kado buat yang lagi LDR, ${price}.`}
+>
+  <main>
+    <div class="in">
+      <div class="brand">Sky Rewind</div>
+      <form class="top" id="f" novalidate>
+        <section class="hero">
+          <h1 id="h1">Langit di malam kalian jadian</h1>
+          <p class="lead" id="lead">
+            Masukin tanggalnya, nanti langit malam ini diputer mundur sampe balik ke malam itu. Jadinya video yang bisa
+            langsung kamu kirim ke dia, sejauh apa pun kotanya.
+          </p>
+          <div class="fields">
+            <label>
+              <span id="dl">Tanggal jadian</span>
+              <input id="date" type="date" min={`${LIMITS.firstYear}-01-01`} value="2025-02-14" />
+            </label>
+            <label>
+              Lagi di kota mana
+              <select id="city">
+                {Object.keys(CITIES).map((name) => (
+                  <option selected={name === "Yogyakarta"}>{name}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div>
+            <button class="btn full" type="button" id="go">
+              Puter langitnya
+            </button>
+          </div>
+          <p class="fine">Liat contohnya gratis. Kalo suka, versi bersih tanpa tulisan contoh harganya {price}.</p>
+        </section>
+        <section class="sky" id="langit" aria-label="Contoh video">
+          <div>
+            <canvas
+              id="sky"
+              width="1080"
+              height="1920"
+              role="img"
+              aria-label="Video langit yang diputer mundur"
+            ></canvas>
+            <button class="link" type="button" id="again">
+              Puter dari awal
+            </button>
+          </div>
+        </section>
+        <section class="make" id="pesen">
+          <h2>Sekarang bikin jadi punya kalian</h2>
+          <div class="fields">
+            <label class="wide">
+              Nama kalian
+              <input id="names" maxlength={LIMITS.names} placeholder="Rani & Dimas" autocomplete="off" />
+            </label>
+            <label class="wide">
+              Pesan buat dia
+              <input
+                id="message"
+                maxlength={LIMITS.message}
+                placeholder="jauh dikit gak papa, langitnya masih sama"
+                autocomplete="off"
+              />
+            </label>
+            <label>
+              Momennya
+              <select id="occasion">
+                {Object.keys(OCCASIONS).map((name) => (
+                  <option>{name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Rasi bintang yang nyala<select id="glow"></select>
+            </label>
+            <label class="wide">
+              Jam berapa
+              <input id="time" type="time" value="20:00" />
+              <small>Lupa jamnya? Biarin aja jam 8 malem.</small>
+            </label>
+            <label class="wide">
+              Email kamu
+              <input id="email" type="email" maxlength="254" autocomplete="email" required />
+              <small>Buat bukti bayar dari DOKU.</small>
+            </label>
+          </div>
+          <ul class="gets">
+            <li>Video 14 detik yang pas buat WA, Story, sama TikTok</li>
+            <li>Gambar langitnya buat wallpaper atau dicetak</li>
+            <li>Bisa dicek dulu sebelum bayar, jadi gak bakal salah ketik</li>
+          </ul>
+          <p class="note" id="test-note" hidden>
+            Mode coba, belum pake uang beneran
+          </p>
+          <div>
+            <button class="btn full" type="submit" id="buy" disabled>
+              Bayar {price}
+            </button>
+          </div>
+          <p class="fine">
+            Bayar sekali pake QRIS, e-wallet, atau transfer. Abis itu videonya langsung bisa disimpen di sini.
+          </p>
+          <div id="out" role="status"></div>
+        </section>
+      </form>
+    </div>
+    <div class="in row">
+      <div>
+        <h2>Kirim pas jam 12 malem</h2>
+        <p>
+          LDR itu paling berat pas hari penting. Pengen nongol di depan kosnya bawa bunga gak bisa, kirim paket suka
+          telat, ujung-ujungnya video call sampe ketiduran.
+        </p>
+        <p>
+          Nah yang ini tinggal kamu kirim ke chat dia, terus tungguin dia nonton langitnya mundur sampe ke malam kalian.
+        </p>
+      </div>
+      <figure class="chat">
+        <div class="bub v">
+          <canvas id="thumb" width="400" height="711" role="img" aria-label="Video langit di dalam chat"></canvas>
+        </div>
+        <div class="bub" id="b1"></div>
+        <div class="bub">sekarang beda kota, tapi langitnya masih yang ini</div>
+        <figcaption>Contoh chatnya</figcaption>
+      </figure>
+    </div>
+    <div class="in row">
+      <div class="zoom">
+        <canvas id="zoom" width="760" height="760" role="img" aria-label="Rasi bintang dari dekat"></canvas>
+      </div>
+      <div>
+        <h2>Bintangnya beneran di situ malam itu</h2>
+        <p>
+          Posisi bintang, bulan, sama planetnya dihitung dari tanggal, jam, dan kota kalian. Kalo malam itu bulannya
+          purnama, di videonya juga purnama.
+        </p>
+        <p>
+          Kamu juga bisa milih satu rasi buat dibikin nyala. Orion misalnya, orang Jawa nyebutnya Waluku atau bajak
+          sawah, dan dulu petani nungguin dia muncul buat tau kapan mulai nanam.
+        </p>
+      </div>
+    </div>
+    <div class="dawn">
+      <div class="in">
+        <section class="faq">
+          <h2>Yang sering bikin ragu</h2>
+          <details>
+            <summary>Aku lupa jam berapa jadiannya</summary>
+            <p>Santai, biarin aja jam 8 malem. Beda sejam cuma bikin langitnya geser dikit.</p>
+          </details>
+          <details>
+            <summary>Jadiannya siang, masih bisa?</summary>
+            <p>
+              Bisa. Bintangnya tetep ada di atas kalian, cuma kalah terang sama matahari. Mau pake jam aslinya atau
+              malamnya, bebas.
+            </p>
+          </details>
+          <details>
+            <summary>Kok zodiakku gak ada?</summary>
+            <p>
+              Sekitar ulang tahunmu, zodiakmu lagi deket sama matahari. Jadi dia naiknya siang, malamnya susah keliatan.
+            </p>
+          </details>
+          <details>
+            <summary>Buat ulang tahun dia bisa gak?</summary>
+            <p>Bisa banget. Ganti momennya jadi ulang tahun terus masukin tanggal lahir dia.</p>
+          </details>
+          <details>
+            <summary>Dikirimnya gimana?</summary>
+            <p>
+              Abis bayar kamu langsung balik ke sini dan videonya bisa disimpen. Linknya bisa dibuka lagi kapan aja,
+              jadi simpen linknya ya.
+            </p>
+          </details>
+        </section>
+      </div>
+      <section class="end in">
+        <h2>Udah malem berapa kalian gak ketemu?</h2>
+        <a class="btn" href="#pesen">
+          Bikin punya kalian, {price}
+        </a>
+        <footer>
+          <p>Sky Rewind. Data bintangnya dari d3-celestial, hitungannya pake Astronomy Engine.</p>
+          <nav>
+            <a href="/privasi">Privasi</a> <a href="/syarat">Syarat</a>
+          </nav>
+        </footer>
+      </section>
+    </div>
+  </main>
+</Page>
+
+<script>
+  import "../scripts/landing";
+</script>
+
+<!-- Star and constellation data: d3-celestial, (c) 2015 Olaf Frohn, BSD-3-Clause. Astronomy Engine, (c) Don Cross, MIT. Fonts: Young Serif, Instrument Sans, SIL OFL 1.1. -->
+
+<style>
+  :global(html) {
+    scroll-behavior: smooth;
+  }
+  main {
+    overflow: clip;
+  }
+  .in {
+    max-width: 1080px;
+    margin: auto;
+    padding-inline: clamp(20px, 5vw, 48px);
+  }
+  p,
+  ul,
+  figure {
+    margin: 0;
+    padding: 0;
+  }
+  h1 {
+    font-size: clamp(2.5rem, 5.4vw, 3.75rem);
+    line-height: 1.04;
+    letter-spacing: -0.015em;
+  }
+  h2 {
+    font-size: clamp(1.8rem, 4.2vw, 2.7rem);
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+  }
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 372px);
+    grid-template-areas: "hero sky" "make sky";
+    column-gap: clamp(36px, 7vw, 88px);
+    padding-bottom: 96px;
+  }
+  .hero {
+    grid-area: hero;
+    padding-top: clamp(12px, 5vw, 56px);
+    display: grid;
+    gap: 22px;
+    align-content: start;
+  }
+  .sky {
+    grid-area: sky;
+  }
+  .sky > div {
+    position: sticky;
+    top: 20px;
+  }
+  .make {
+    grid-area: make;
+    padding-top: 72px;
+    display: grid;
+    gap: 22px;
+    align-content: start;
+  }
+  .lead {
+    color: var(--soft);
+    font-size: 1.12rem;
+  }
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 14px;
+  }
+  .wide {
+    grid-column: 1/-1;
+  }
+  label {
+    display: grid;
+    gap: 6px;
+    font-size: 15px;
+    font-weight: 550;
+    min-width: 0;
+    align-content: start;
+  }
+  label small {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--soft);
+  }
+  input,
+  select {
+    font: inherit;
+    font-size: 17px;
+    font-weight: 400;
+    color: var(--ink);
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    height: 50px;
+    padding: 0 13px;
+    width: 100%;
+    min-width: 0;
+    color-scheme: dark;
+  }
+  input::placeholder {
+    color: #8a91c4;
+  }
+  .gets {
+    list-style: none;
+    display: grid;
+    gap: 8px;
+    border-top: 1px solid var(--line);
+    padding-top: 20px;
+  }
+  .note {
+    font-size: 15px;
+    color: var(--warm);
+  }
+  #out {
+    white-space: pre-line;
+    background: var(--field);
+    border-radius: 12px;
+    padding: 16px;
+    font-size: 15px;
+  }
+  #out:empty {
+    display: none;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(32px, 7vw, 88px);
+    align-items: center;
+    padding-block: clamp(56px, 9vw, 104px);
+  }
+  .row > div {
+    display: grid;
+    gap: 18px;
+  }
+  .row p {
+    color: var(--soft);
+  }
+  .chat {
+    display: grid;
+    gap: 8px;
+    justify-items: end;
+    max-width: 330px;
+    margin-inline: auto;
+  }
+  .bub {
+    background: #25306e;
+    border-radius: 18px 18px 5px 18px;
+    padding: 11px 15px;
+    max-width: 280px;
+    line-height: 1.4;
+  }
+  .bub.v {
+    padding: 5px;
+    width: 210px;
+  }
+  .bub.v canvas {
+    border-radius: 14px;
+  }
+  .chat figcaption {
+    font-size: 14px;
+    color: var(--soft);
+    justify-self: center;
+    padding-top: 10px;
+  }
+  .zoom {
+    border-radius: 50%;
+    overflow: hidden;
+    max-width: 380px;
+    margin-inline: auto;
+    width: 100%;
+    border: 2px solid var(--ink);
+  }
+  .dawn {
+    background: linear-gradient(
+      #0a1130 0,
+      #161d4a 24%,
+      #352c62 42%,
+      #8a5273 54%,
+      #ee9f83 66%,
+      #ffc99a 82%,
+      #ffdcb8 100%
+    );
+  }
+  .faq {
+    max-width: 720px;
+    padding-block: clamp(48px, 8vw, 88px) 0;
+    margin-inline: auto;
+  }
+  .faq h2 {
+    margin-bottom: 18px;
+  }
+  details {
+    border-top: 1px solid #58609a;
+  }
+  summary {
+    cursor: pointer;
+    padding: 17px 32px 17px 0;
+    font-weight: 600;
+    font-size: 18px;
+    list-style: none;
+    position: relative;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: "+";
+    position: absolute;
+    right: 6px;
+    font-weight: 400;
+    font-size: 24px;
+    line-height: 1.1;
+  }
+  details[open] summary::after {
+    content: "\2212";
+  }
+  details p {
+    padding-bottom: 20px;
+    color: #d5d8f4;
+  }
+  .end {
+    text-align: center;
+    display: grid;
+    gap: 24px;
+    justify-items: center;
+    padding-block: 420px 56px;
+    color: var(--dark);
+  }
+  .end .btn {
+    background: var(--dark);
+    color: #fff3e6;
+  }
+  .end .btn:hover {
+    background: #3a2352;
+  }
+  .end .btn:focus-visible {
+    outline-color: var(--dark);
+  }
+  .end h2 {
+    font-size: clamp(2.1rem, 6vw, 3.6rem);
+    max-width: 15ch;
+  }
+  .end footer {
+    font-size: 14px;
+    padding-top: 44px;
+    max-width: 46ch;
+  }
+  .end nav {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    padding-top: 12px;
+  }
+  .end nav a {
+    color: inherit;
+    text-underline-offset: 4px;
+    padding: 6px;
+  }
+  .end nav a:focus-visible {
+    outline-color: var(--dark);
+  }
+  @media (max-width: 820px) {
+    .top {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "hero" "sky" "make";
+      padding-bottom: 56px;
+    }
+    .sky {
+      padding-top: 40px;
+    }
+    .sky > div {
+      position: static;
+      max-width: 360px;
+      margin: auto;
+    }
+    .make {
+      padding-top: 52px;
+    }
+    .row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .btn.full {
+      width: 100%;
+    }
+    .end {
+      padding-top: 300px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(html) {
+      scroll-behavior: auto;
+    }
+  }
+</style>

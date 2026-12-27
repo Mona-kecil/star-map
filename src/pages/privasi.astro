@@ -1,0 +1,202 @@
+---
+import Page from "../layouts/Page.astro";
+
+const email = "michael@monosodiums.com";
+---
+
+<Page
+  title="Kebijakan privasi Sky Rewind"
+  description="Data apa yang disimpan waktu kamu bikin video langit malam di Sky Rewind, dan buat apa."
+>
+  <div class="doc">
+    <header>
+      <a href="/">Sky Rewind</a>
+    </header>
+    <main>
+      <h1>Kebijakan privasi</h1>
+      <p class="when">Berlaku mulai 28 Desember 2026</p>
+
+      <div class="gist">
+        <h2>Intinya gini</h2>
+        <p>
+          Sebelum kamu pencet bayar, nama sama pesan yang kamu ketik tetep di browser kamu. Begitu kamu pencet bayar,
+          isian videonya sama email kamu kami simpan biar videonya bisa dibikin lagi dari link pribadi kamu. Data kartu,
+          bank, atau e-wallet gak pernah kami liat.
+        </p>
+      </div>
+
+      <h2>Siapa yang ngelola Sky Rewind</h2>
+      <p>
+        Sky Rewind dikelola sama Michael Jordan Liu (<a href="https://monosodiums.com">monosodiums</a>). Kalau ada
+        pertanyaan soal data, kirim aja ke <a href={`mailto:${email}`}>{email}</a>.
+      </p>
+
+      <h2>Sebelum kamu bayar</h2>
+      <p>
+        Preview videonya dibikin langsung di browser kamu, jadi nama sama pesannya gak dikirim ke kami. Hitungan
+        kunjungan tetep jalan, isinya ada di bagian hitungan kunjungan di bawah.
+      </p>
+
+      <h2>Waktu kamu pencet bayar</h2>
+      <p>Di situ data ini kami simpan, termasuk kalau pembayarannya akhirnya gak kamu selesaiin.</p>
+      <ul>
+        <li>Nama, pesan, momen yang dipilih, tanggal, jam, kota, sama rasi bintang pilihan kamu.</li>
+        <li>Email kamu.</li>
+        <li>Harganya, status pesanan, cara bayar, sama waktunya.</li>
+        <li>Label iklan, buat tau kamu datengnya dari mana.</li>
+        <li>
+          Nomor pengenal acak dari alat hitung kunjungan kami, biar pembayaran bisa disambungin sama kunjungannya.
+        </li>
+      </ul>
+      <p>
+        Data ini dipake buat bikin videonya lagi tiap link pribadi kamu dibuka, ngurus pesanan dan uang balik, bantuin
+        kalau ada masalah, sama ngecek iklan mana yang jalan. Disimpannya selama layanannya masih jalan atau sampai kamu
+        minta dihapus.
+      </p>
+
+      <h2>Link pribadi kamu</h2>
+      <p>
+        Siapa aja yang pegang link itu bisa liat videonya, lengkap sama nama dan pesannya. Jadi kirim ke orang yang
+        tepat aja ya.
+      </p>
+
+      <h2>Pembayaran lewat DOKU</h2>
+      <p>
+        Pembayaran diurus sama DOKU. Dari kami, DOKU nerima email kamu dan nomor pesanan buat proses pembayarannya.
+        Nomor kartu, rekening, atau akun e-wallet kamu gak pernah lewat ke kami. Data yang kamu isi di halaman DOKU
+        ngikutin <a href="https://dashboard.doku.com/doku-agreement/privacy-policy">kebijakan privasi DOKU</a>.
+      </p>
+
+      <h2>Cloudflare</h2>
+      <p>
+        Situs dan database kami jalan di Cloudflare. Tiap kamu buka Sky Rewind, mereka memproses data teknis kayak
+        alamat IP, jenis browser, sama halaman yang dibuka, buat nampilin situsnya dan nahan serangan. Cloudflare juga
+        bisa naro cookie keamanan buat bedain pengunjung beneran sama bot. Aturan mereka ada di{" "}
+        <a href="https://www.cloudflare.com/privacypolicy/">kebijakan privasi Cloudflare</a>.
+      </p>
+
+      <h2>Hitungan kunjungan pake PostHog</h2>
+      <p>
+        Kami pake PostHog buat ngitung kunjungan dan langkah, misalnya halaman yang dibuka, langit yang udah diputer,
+        pesanan yang dimulai atau udah dibayar, dan video atau gambar yang disimpan. Yang ikut kecatet bisa berupa
+        momen, kota, harga, cara bayar, label iklan, sama alasan kalau pesanannya gagal.
+      </p>
+      <p>
+        PostHog gak pernah nerima nama, pesan, email, tanggal persis, atau kode di link pribadi kamu. Layar kamu juga
+        gak direkam. Buat nandain browser yang sama, PostHog nyimpen nomor pengenal acak di penyimpanan browser kamu,
+        dan nomor itu bisa kamu buang dengan ngehapus data situs ini dari pengaturan browser. Waktu browser kamu ngirim
+        hitungan ini, alamat IP kamu juga bisa keterima sama mereka. Server PostHog ada di Jerman, aturannya ada di{" "}
+        <a href="https://posthog.com/privacy">kebijakan privasi PostHog</a>.
+      </p>
+
+      <h2>Data yang keluar dari Indonesia</h2>
+      <p>
+        Server Cloudflare ada di banyak negara dan server PostHog ada di Jerman, jadi sebagian data kamu bisa diproses
+        di luar Indonesia.
+      </p>
+
+      <h2>Yang gak kami lakuin</h2>
+      <p>Kami gak jual data kamu.</p>
+
+      <h2>Nama orang lain dan umur</h2>
+      <p>
+        Kalau kamu pake nama orang lain di video, pastiin orangnya setuju. Sky Rewind buat yang udah 18 tahun ke atas.
+      </p>
+
+      <h2>Hak kamu</h2>
+      <p>
+        Kamu boleh nanya data apa yang kami punya soal kamu, minta salinannya, minta dibenerin, minta dihapus, atau
+        narik persetujuan yang pernah kamu kasih, sesuai UU Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi. Kirim
+        aja ke <a href={`mailto:${email}`}>{email}</a>. Kalau data pesanan kamu dihapus, link pribadinya berhenti jalan,
+        jadi simpan dulu videonya. Catatan yang dipegang DOKU ngikutin aturan mereka sendiri.
+      </p>
+      <p>Orang yang namanya dipake di video dan gak setuju juga boleh email kami.</p>
+
+      <h2>Kalau nanti ada yang berubah</h2>
+      <p>
+        Versi barunya kami taruh di halaman ini lengkap sama tanggal berlakunya. Aturan pakenya ada di{" "}
+        <a href="/syarat">syarat dan ketentuan</a>.
+      </p>
+    </main>
+    <footer>
+      <span>Sky Rewind dibikin sama monosodiums</span>
+      <nav>
+        <a href="/privasi" aria-current="page">
+          Privasi
+        </a>
+        <a href="/syarat">Syarat</a>
+      </nav>
+    </footer>
+  </div>
+</Page>
+
+<style>
+  .doc {
+    max-width: calc(65ch + 40px);
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+  header {
+    padding: 24px 0 56px;
+  }
+  header a {
+    font: 1.25rem var(--display);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  h1 {
+    font-size: 2.4rem;
+    line-height: 1.15;
+  }
+  h2 {
+    font-size: 1.35rem;
+    line-height: 1.3;
+    margin: 40px 0 12px;
+  }
+  p {
+    max-width: none;
+  }
+  p + p,
+  ul + p {
+    margin-top: 14px;
+  }
+  .when {
+    color: var(--soft);
+    margin-top: 8px;
+  }
+  .gist {
+    margin-top: 32px;
+    padding: 24px 0;
+    border-block: 1px solid var(--line);
+  }
+  .gist h2 {
+    margin-top: 0;
+    color: var(--warm);
+  }
+  ul {
+    margin: 12px 0 0;
+    padding-left: 20px;
+  }
+  li + li {
+    margin-top: 6px;
+  }
+  a {
+    color: var(--warm);
+    text-underline-offset: 3px;
+  }
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-top: 56px;
+    padding: 24px 0 40px;
+    border-top: 1px solid var(--line);
+    color: var(--soft);
+    font-size: 0.9rem;
+  }
+  footer nav {
+    display: flex;
+    gap: 20px;
+  }
+</style>

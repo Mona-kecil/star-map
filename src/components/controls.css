@@ -1,0 +1,71 @@
+/* Buttons, small print and the video canvas, shared by the landing and video pages. */
+[hidden] {
+  display: none !important;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#sky {
+  border-radius: 22px;
+  box-shadow: 0 30px 80px -30px #000;
+}
+.brand {
+  font: 400 21px/1.55 var(--display);
+  padding-block: 22px;
+}
+.btn {
+  font: inherit;
+  font-weight: 650;
+  font-size: 17px;
+  min-height: 54px;
+  padding: 12px 24px;
+  border-radius: 12px;
+  border: 0;
+  cursor: pointer;
+  background: var(--warm);
+  color: var(--dark);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s;
+}
+.btn:hover {
+  background: #ffd5ab;
+}
+.btn:active {
+  translate: 0 1px;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+  background: var(--warm);
+  translate: none;
+}
+.link {
+  font: inherit;
+  font-size: 16px;
+  background: none;
+  border: 0;
+  color: var(--soft);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  padding: 12px;
+  display: block;
+  margin: 4px auto 0;
+}
+.link:hover {
+  color: var(--ink);
+}
+.fine {
+  font-size: 15px;
+  color: var(--soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+}

@@ -1,0 +1,29 @@
+---
+import "../components/controls.css";
+import Page from "../layouts/Page.astro";
+---
+
+<Page title="Halaman gak ketemu, Sky Rewind" description="Halaman ini gak ada." noindex>
+  <main>
+    <h1>Halaman ini gak ketemu</h1>
+    <p>Mungkin linknya kepotong. Balik aja ke depan, langitnya masih di sana.</p>
+    <a class="btn" href="/">
+      Balik ke halaman utama
+    </a>
+  </main>
+</Page>
+
+<style>
+  main {
+    min-height: 100vh;
+    display: grid;
+    gap: 20px;
+    place-content: center;
+    justify-items: center;
+    text-align: center;
+    padding: 24px;
+  }
+  p {
+    color: var(--soft);
+  }
+</style>

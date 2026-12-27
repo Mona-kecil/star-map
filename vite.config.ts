@@ -3,7 +3,6 @@ import { defineConfig } from "vite-plus";
 const ignorePatterns = [
   "dist/**",
   "private/**",
-  "prototype/**",
   "src/data/**",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",

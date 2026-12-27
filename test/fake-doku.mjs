@@ -32,9 +32,11 @@ export const notify = (site, data, tamper = {}) => {
   h.signature = signature(h, "/api/doku", body);
   return fetch(site + "/api/doku", { method: "POST", body, headers: { ...h, ...tamper } }).then((r) => r.status);
 };
+/** `calls` records every signed request the Worker made. */
 export const start = () =>
   new Promise((ok) => {
     const orders = new Map();
+    const calls = [];
     const s = http
       .createServer(async (q, r) => {
         let body = "";
@@ -49,6 +51,7 @@ export const start = () =>
         if (url.pathname === "/page") return r.writeHead(200, { "content-type": "text/html" }).end("<h1>DOKU</h1>");
         if (q.headers["client-id"] !== ID || q.headers.signature !== signature(q.headers, url.pathname, body))
           return send(400, { error: { code: "invalid_signature" } });
+        calls.push({ method: q.method, path: url.pathname, body: body ? JSON.parse(body) : null });
         if (q.method === "POST" && url.pathname === "/checkout/v1/payment") {
           const { order } = JSON.parse(body);
           if (!/^[A-Z0-9]{1,30}$/.test(order.invoice_number)) return send(400, { error: "invoice" });
@@ -65,5 +68,14 @@ export const start = () =>
         const o = orders.get(url.pathname.split("/").pop());
         return o ? send(200, message(url.pathname.split("/").pop(), String(o.amount), o.status)) : send(404, {});
       })
-      .listen(0, "127.0.0.1", () => ok({ url: `http://127.0.0.1:${s.address().port}`, close: () => s.close() }));
+      .listen(0, "127.0.0.1", () =>
+        ok({
+          url: `http://127.0.0.1:${s.address().port}`,
+          calls,
+          close: () => {
+            s.close();
+            s.closeAllConnections();
+          },
+        }),
+      );
   });

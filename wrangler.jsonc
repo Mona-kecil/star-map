@@ -7,12 +7,12 @@
   "preview_urls": false,
   "observability": { "enabled": true },
   // Cloudflare serves dist directly. Only paths with no file reach the Worker.
-  "assets": { "directory": "./dist", "html_handling": "drop-trailing-slash" },
+  "assets": { "directory": "./dist", "html_handling": "drop-trailing-slash", "binding": "ASSETS" },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "star-map",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "a3915fc9-e291-4e0c-a78e-d92ecdd42a1c",
       "migrations_dir": "migrations",
     },
   ],
