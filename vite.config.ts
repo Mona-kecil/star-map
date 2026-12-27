@@ -1,12 +1,6 @@
 import { defineConfig } from "vite-plus";
 
-const ignorePatterns = [
-  "dist/**",
-  "private/**",
-  "src/data/**",
-  "pnpm-lock.yaml",
-  "pnpm-workspace.yaml",
-];
+const ignorePatterns = ["dist/**", "private/**", "src/data/**", "pnpm-lock.yaml", "pnpm-workspace.yaml"];
 
 // Astro owns dev and build. Vite+ formats, lints and runs the unit tests.
 export default defineConfig({
