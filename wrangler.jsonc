@@ -3,7 +3,8 @@
   "name": "star-map",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "workers_dev": false,
+  // DOKU sends its messages to the workers.dev address. Bot Fight Mode blocks them on monosodiums.com.
+  "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true },
   // Cloudflare serves dist directly. Only paths with no file reach the Worker.

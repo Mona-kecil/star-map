@@ -11,6 +11,8 @@ export type Env = {
   DOKU_BASE?: string;
   DOKU_CLIENT_ID?: string;
   DOKU_SECRET?: string;
+  /** Where DOKU sends its messages, when Bot Fight Mode would block them on the site's own domain. */
+  DOKU_NOTIFY_ORIGIN?: string;
   POSTHOG_KEY?: string;
   POSTHOG_HOST?: string;
 };
@@ -81,7 +83,7 @@ const order: Handler = async (request, env) => {
       amount: PRICE,
       email,
       back: origin + videoPath(code),
-      notify: `${origin}/api/doku`,
+      notify: `${env.DOKU_NOTIFY_ORIGIN || origin}/api/doku`,
     });
     return orderReply({ code, url }, 200);
   } catch (error) {

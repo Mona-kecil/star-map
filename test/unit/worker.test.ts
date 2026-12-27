@@ -373,6 +373,14 @@ test.concurrent("the built 404 page is served when assets are bound", async () =
   expect([page.status, await page.text()]).toEqual([404, "asset /404"]);
 });
 
+test.concurrent("DOKU can be told to send its messages to another address", async () => {
+  const elsewhere = await boot({ ...settings(doku.url), DOKU_NOTIFY_ORIGIN: "https://elsewhere.example" });
+  const { code } = await order({}, elsewhere.site);
+  const sent = doku.calls.find((call) => call.body?.order?.invoice_number === code)!.body;
+  expect(sent.additional_info).toEqual({ override_notification_url: "https://elsewhere.example/api/doku" });
+  expect(sent.order.callback_url).toBe(`${elsewhere.site}/video?k=${code}`);
+});
+
 test.concurrent("without DOKU's settings the shop is closed, but paid videos still open", async () => {
   const closed = await boot({ DOKU_BASE: doku.url, DOKU_CLIENT_ID: ID });
   const reply = await fetch(`${closed.site}/api/shop`);

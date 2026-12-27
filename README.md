@@ -50,7 +50,11 @@ Never put sandbox keys on the live site. A sandbox payment costs nothing, so any
 
 The Worker sends DOKU the address `/api/doku` for payment notifications with each order. Set the same path as the notification URL in DOKU's Back Office.
 
-Cloudflare Bot Fight Mode is on for all of `monosodiums.com`. It challenges servers, so it may also block DOKU's notifications. The video page asks DOKU itself while the buyer waits, so an order still unlocks if they come back to it within 30 days.
+Cloudflare Bot Fight Mode is on for all of `monosodiums.com`, and it blocks DOKU's messages there. So they go to the Worker's own address instead, which is one more secret:
+
+    pnpm wrangler secret put DOKU_NOTIFY_ORIGIN   # https://star-map.<account subdomain>.workers.dev
+
+DOKU sends nothing until every payment method has a notification URL in its Back Office. If a message is lost, the video page asks DOKU itself, so an order still unlocks when the buyer comes back within 30 days.
 
 ## Analytics
 
