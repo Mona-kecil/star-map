@@ -3,7 +3,7 @@
   "name": "star-map",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
-  // DOKU sends its messages to the workers.dev address. Bot Fight Mode blocks them on monosodiums.com.
+  // DOKU sends its messages to the workers.dev address. Bot Fight Mode, when on, blocks them on monosodiums.com.
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true },
