@@ -14,9 +14,9 @@ const { title, description, noindex = false } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#0a1130" />
+    <meta name="theme-color" content="#1d1733" />
     {noindex && <meta name="robots" content="noindex" />}
-    <link rel="preload" href="/fonts/young-serif.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/italiana.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
@@ -40,15 +40,37 @@ const { title, description, noindex = false } = Astro.props;
     font-display: swap;
     src: url("/fonts/instrument-sans.woff2") format("woff2");
   }
+  @font-face {
+    font-family: "Italiana";
+    font-weight: 400;
+    font-display: swap;
+    src: url("/fonts/italiana.woff2") format("woff2");
+  }
+  @font-face {
+    font-family: "Imperial Script";
+    font-weight: 400;
+    font-display: swap;
+    src: url("/fonts/imperial-script.woff2") format("woff2");
+  }
+  @font-face {
+    font-family: "Nanum Pen Script";
+    font-weight: 400;
+    font-display: swap;
+    src: url("/fonts/nanum-pen.woff2") format("woff2");
+  }
   :root {
-    --night: #0a1130;
-    --field: #111842;
-    --line: #39427c;
-    --ink: #eef0ff;
-    --soft: #b4b9e0;
-    --warm: #ffc48c;
-    --dark: #231433;
-    --display: "Young Serif", Georgia, serif;
+    --night: #1d1733;
+    --field: #2b2249;
+    --line: #574a80;
+    --ink: #fff7ec;
+    --soft: #cfc3e6;
+    --warm: #ffd6a6;
+    --red: #c3202f;
+    --card: #fffaf0;
+    --dark: #33264f;
+    --display: Italiana, Georgia, serif;
+    --script: "Imperial Script", cursive;
+    --hand: "Nanum Pen Script", cursive;
     --body: "Instrument Sans", system-ui, sans-serif;
   }
   *,

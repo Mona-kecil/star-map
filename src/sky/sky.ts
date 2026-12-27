@@ -1,17 +1,14 @@
-// Draws the 1080x1920 video: tonight's sky turning back to the moment in the request.
-import { Illumination, Body, MakeTime, SiderealTime } from "astronomy-engine";
-import { CONSTELLATIONS, type ConstellationId, OCCASIONS, type VideoRequest } from "../lib/video";
-import { FIGURES, figure, isNamed, observe, STARS, type Vec3 } from "./observe";
+// Draws the 1080x1920 video: tonight's sky turning back to the first night, then on through the others.
+import { Illumination, Body, MakeTime } from "astronomy-engine";
+import { CONSTELLATIONS, type ConstellationId, MOMENTS, type VideoRequest } from "../lib/video";
+import { FIGURES, figure, isNamed, STARS, type Vec3 } from "./observe";
+import { clamp, ease, skyAt, type Stop, type Timeline, timeline } from "./timeline";
 
 const W = 1080;
 const H = 1920;
 const CX = 540;
 const CY = 715;
 const R = 480;
-const T0 = 1.3;
-const T1 = 9.3;
-/** Seconds of video. */
-export const END = 14;
 
 const INK = "#eef0ff";
 const SOFT = "#aab0dc";
@@ -20,7 +17,16 @@ const NIGHT = "#080e26";
 const SERIF = '"Young Serif",Georgia,serif';
 const SANS = '"Instrument Sans",system-ui,sans-serif';
 
-const FAVOURITES: ConstellationId[] = ["Ori", "Sco", "Cru", "Leo", "Tau", "Gem", "Peg", "Sgr", "Cen"];
+/** Seconds from a stop's start to the beginning and end of each fade in. A negative number starts before arrival. */
+type Span = readonly [number, number];
+const FINALE = { sky: [-0.5, 1.1], caption: [0, 0.9], when: [0.5, 1.4], message: [1.4, 2.4] } as const;
+const STAY = { sky: [-0.35, 0.55], caption: [0, 0.5], when: [0.25, 0.75] } as const;
+/** And from a stop's end, for the ones that are left again. The settled picture is taken before they begin. */
+const LEAVE = { sky: [-0.45, 0], text: [-0.4, -0.05], settled: -0.5 } as const;
+/** The running year, from departure and before arrival. The first leg comes out of "malam ini". */
+const COUNTER = { first: { in: [-0.3, 0.3], out: [-0.6, 0] }, later: { in: [0, 0.4], out: [-0.45, 0] } } as const;
+const OPENING = { title: [-0.6, 0], lines: [-0.6, 0.5] } as const;
+
 const PLANETS = [
   ["Mercury", "Merkurius"],
   ["Venus", "Venus"],
@@ -29,44 +35,44 @@ const PLANETS = [
   ["Saturn", "Saturnus"],
 ] as const;
 
-const clamp = (x: number, low = 0, high = 1) => Math.min(high, Math.max(low, x));
-const ease = (p: number) => p * p * p * (p * (p * 6 - 15) + 10);
-const fade = (t: number, from: number, to: number) => ease(clamp((t - from) / (to - from)));
+const fade = (t: number, at: number, [from, to]: Span) => ease(clamp((t - (at + from)) / (at + to - (at + from))));
 /** Looking up, so north is at the top and east is on the left. */
 const project = (h: Vec3): [number, number] => [CX + (R * h[1]) / (1 + h[2]), CY - (R * h[0]) / (1 + h[2])];
 
-/** Everything about one request that stays the same from frame to frame. */
-function compose(request: VideoRequest) {
-  const sky = observe(request);
-  if (!sky) return null;
-  const { glow, city } = request;
-  const now = new Date();
-  const gap = (((SiderealTime(MakeTime(now)) - SiderealTime(MakeTime(sky.utc))) % 24) + 24) % 24;
-  /** The constellation that glows. */
-  const pick: ConstellationId | null =
-    glow === "none"
-      ? null
-      : glow !== "auto" && sky.up.includes(glow)
-        ? glow
-        : (FAVOURITES.find((id) => sky.up.includes(id)) ?? sky.up[0] ?? null);
+/** Everything about one stop that stays the same from frame to frame. */
+function dress({ sky, night, moment, pick, start, end }: Stop) {
+  const { locate } = sky;
   return {
-    horizontal: sky.horizontal,
-    up: sky.up,
-    utc: +sky.utc,
-    now: +now,
+    start,
+    end,
+    moment,
     pick,
-    spin: (1 + gap / 24) * 2 * Math.PI,
-    moon: sky.locate("Moon"),
-    sun: sky.locate("Sun"),
+    /** The constellations that are up, for the menu. */
+    up: sky.up,
+    horizontal: sky.horizontal,
+    moon: locate("Moon"),
+    sun: locate("Sun"),
     lit: Illumination(Body.Moon, MakeTime(sky.utc)).phase_fraction,
-    planets: PLANETS.map(([body, name]) => ({ name, at: sky.locate(body) })),
-    occasion: OCCASIONS[request.occasion],
-    names: request.names,
-    message: request.message,
+    planets: PLANETS.map(([body, name]) => ({ name, at: locate(body) })),
+    caption: moment ? MOMENTS[moment] : "malam ini",
     date: new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
       Date.UTC(sky.year, sky.month - 1, sky.day),
     ),
-    place: `${city}, jam ${(request.time || "20:00").replace(":", ".")} ${{ 7: "WIB", 8: "WITA", 9: "WIT" }[sky.offset]}`,
+    place: `${night.city}, jam ${(night.time || "20:00").replace(":", ".")} ${{ 7: "WIB", 8: "WITA", 9: "WIT" }[sky.offset]}`,
+  };
+}
+type Dressed = ReturnType<typeof dress>;
+
+/** Everything about one request that stays the same from frame to frame. */
+function compose(request: VideoRequest) {
+  const line: Timeline | null = timeline(request);
+  if (!line) return null;
+  return {
+    line,
+    duration: line.duration,
+    stops: line.stops.map(dress),
+    names: request.names,
+    message: request.message,
   };
 }
 type Scene = ReturnType<typeof compose> & object;
@@ -89,7 +95,7 @@ export function createSky(canvas: HTMLCanvasElement, { watermark = false } = {})
 
   let scene: Scene | null = null;
   let previous: ([number, number] | null)[] = [];
-  let lastSpin = -1;
+  let last: number | null = null;
   let raf = 0;
 
   const text = (s: string, y: number, size: number, family: string, color: string, alpha = 1) => {
@@ -116,11 +122,11 @@ export function createSky(canvas: HTMLCanvasElement, { watermark = false } = {})
     g.fillStyle = color;
     g.fillText(s, x, y);
   };
-  const trace = (m: Scene, line: Vec3[], spin: number) => {
+  const trace = (horizontal: (v: Vec3) => Vec3, line: Vec3[]) => {
     let drawing = false;
     g.beginPath();
     for (const point of line) {
-      const h = m.horizontal(point, spin);
+      const h = horizontal(point);
       if (h[2] < -0.5) {
         drawing = false;
         continue;
@@ -133,7 +139,7 @@ export function createSky(canvas: HTMLCanvasElement, { watermark = false } = {})
   };
 
   /** Constellation names, each nudged until it fits inside the circle and hits nothing. */
-  function names(m: Scene, alpha: number) {
+  function names(m: Dressed, alpha: number) {
     g.globalAlpha = alpha;
     g.textAlign = "center";
     const used = [m.moon, ...m.planets.map((p) => p.at)]
@@ -173,7 +179,7 @@ export function createSky(canvas: HTMLCanvasElement, { watermark = false } = {})
   }
 
   /** Planets, and the Moon with its real phase turned toward the Sun. */
-  function bodies(m: Scene, alpha: number) {
+  function bodies(m: Dressed, alpha: number) {
     g.globalAlpha = alpha;
     g.font = `29px ${SERIF}`;
     const side = (x: number) => (x > CX + R * 0.5 ? -1 : 1);
@@ -210,17 +216,22 @@ export function createSky(canvas: HTMLCanvasElement, { watermark = false } = {})
   function frame(t: number) {
     const m = scene;
     if (!m) return;
-    const e = ease(clamp((t - T0) / (T1 - T0)));
-    const spin = m.spin * (1 - e);
-    const moving = t > T0 && t < T1;
-    const step = moving && lastSpin >= 0 ? Math.abs(spin - lastSpin) : 0;
-    const on = fade(t, T1 - 0.5, T1 + 1.1);
-    lastSpin = spin;
+    const { opening, now } = m.line;
+    const { index, departure, progress, moving, remaining, horizontal } = skyAt(m.line, t);
+    const stop = m.stops[index] as Dressed;
+    const finale = index === m.stops.length - 1;
+    const enter = finale ? FINALE : STAY;
+    /** How much of this stop shows: faded in on arrival, and out again unless the video ends here. */
+    const shown = (span: Span, leave: Span) => fade(t, stop.start, span) * (finale ? 1 : 1 - fade(t, stop.end, leave));
+    const step = moving && last !== null ? Math.abs(remaining - last) : 0;
+    const on = shown(enter.sky, LEAVE.sky);
+    last = remaining;
 
     g.fillStyle = background;
     g.beginPath();
     g.rect(0, 0, W, H);
-    g.arc(CX, CY, R, 0, 7, true);
+    // A whole turn the other way round, or part of the circle would be filled too.
+    g.arc(CX, CY, R, 2 * Math.PI, 0, true);
     g.fill();
     g.save();
     g.beginPath();
@@ -233,15 +244,15 @@ export function createSky(canvas: HTMLCanvasElement, { watermark = false } = {})
     g.fillRect(CX - R, CY - R, 2 * R, 2 * R);
     g.globalAlpha = 1;
 
-    const lineAlpha = Math.max(1 - fade(t, T0 - 0.6, T0 + 0.5), on);
+    const lineAlpha = Math.max(1 - fade(t, opening, OPENING.lines), on);
     if (lineAlpha > 0)
       for (const c of FIGURES)
         for (const line of c.lines) {
-          trace(m, line, spin);
+          trace(horizontal, line);
           g.strokeStyle = `rgba(170,176,220,${(isNamed(c.id) ? 0.5 : 0.24) * lineAlpha})`;
           g.lineWidth = 1.6;
           g.stroke();
-          if (c.id === m.pick && on > 0) {
+          if (c.id === stop.pick && on > 0) {
             g.save();
             g.globalAlpha = on;
             g.shadowColor = WARM;
@@ -254,7 +265,7 @@ export function createSky(canvas: HTMLCanvasElement, { watermark = false } = {})
         }
 
     for (const [i, star] of STARS.entries()) {
-      const h = m.horizontal(star.at, spin);
+      const h = horizontal(star.at);
       if (h[2] <= -0.02) {
         previous[i] = null;
         continue;
@@ -274,8 +285,8 @@ export function createSky(canvas: HTMLCanvasElement, { watermark = false } = {})
       previous[i] = at;
     }
     if (on > 0) {
-      bodies(m, on);
-      names(m, on);
+      bodies(stop, on);
+      names(stop, on);
     }
     g.restore();
     g.globalAlpha = 1;
@@ -285,22 +296,30 @@ export function createSky(canvas: HTMLCanvasElement, { watermark = false } = {})
     g.arc(CX, CY, R, 0, 7);
     g.stroke();
 
-    text("malam ini", 1420, 84, SERIF, INK, 1 - fade(t, T0 - 0.6, T0));
-    const at = new Date(m.now - (m.now - m.utc) * e);
-    const near = m.now - m.utc < 9e10;
+    text("malam ini", 1420, 84, SERIF, INK, 1 - fade(t, opening, OPENING.title));
+    const from = index ? +(m.line.stops[index - 1] as Stop).sky.utc : now;
+    const to = +(m.line.stops[index] as Stop).sky.utc;
+    const at = new Date(from + (to - from) * progress);
+    const near = Math.abs(to - from) < 9e10;
+    const counter = index ? COUNTER.later : COUNTER.first;
     text(
       near ? at.toLocaleDateString("id-ID", { month: "long", year: "numeric" }) : String(at.getFullYear()),
       1420,
       near ? 112 : 168,
       SERIF,
       INK,
-      fade(t, T0 - 0.3, T0 + 0.3) * (1 - fade(t, T1 - 0.6, T1)),
+      fade(t, departure, counter.in) * (1 - fade(t, stop.start, counter.out)),
     );
-    text(m.occasion, 1300, 38, SANS, SOFT, fade(t, T1, T1 + 0.9));
-    text(m.names, 1415, 96, SERIF, INK, fade(t, T1, T1 + 0.9));
-    text(m.date, 1525, 44, SANS, INK, fade(t, T1 + 0.5, T1 + 1.4));
-    text(m.place, 1585, 32, SANS, SOFT, fade(t, T1 + 0.5, T1 + 1.4));
-    text(m.message, 1735, 44, SERIF, WARM, fade(t, T1 + 1.4, T1 + 2.4));
+    const caption = shown(enter.caption, LEAVE.text);
+    const when = shown(enter.when, LEAVE.text);
+    // A stop on the way has its caption where the last one has the names.
+    if (finale) {
+      text(stop.caption, 1300, 38, SANS, SOFT, caption);
+      text(m.names, 1415, 96, SERIF, INK, caption);
+    } else text(stop.caption, 1415, 72, SERIF, INK, caption);
+    text(stop.date, 1525, 44, SANS, INK, when);
+    text(stop.place, 1585, 32, SANS, SOFT, when);
+    if (finale) text(m.message, 1735, 44, SERIF, WARM, fade(t, stop.start, FINALE.message));
 
     if (watermark) {
       g.save();
@@ -319,31 +338,41 @@ export function createSky(canvas: HTMLCanvasElement, { watermark = false } = {})
   const reset = () => {
     cancelAnimationFrame(raf);
     previous = [];
-    lastSpin = -1;
+    last = null;
+  };
+  /** Seconds into the video where stop `index` has fully arrived. The last stop's is the last frame. */
+  const settled = (index: number) => {
+    const stop = scene?.stops[index];
+    return !stop || index === scene!.stops.length - 1 ? (scene?.duration ?? 0) : stop.end + LEAVE.settled;
   };
 
   return {
     canvas,
-    /** Takes a new request. Keeps the last good one and returns null while the date is unusable. */
+    /** Seconds of video for the current request, 0 before the first. */
+    get duration() {
+      return scene?.duration ?? 0;
+    },
+    /** Takes a new request. Keeps the last good one and returns null while a date is unusable. */
     set(request: VideoRequest) {
       const next = compose(request);
       if (next) scene = next;
       return next;
     },
-    /** The last frame, as a picture. */
-    still() {
+    /** One stop as a picture, by its place in the scene's `stops`. With no argument, the last frame. */
+    still(index = (scene?.stops.length ?? 0) - 1) {
       reset();
-      frame(END);
+      frame(settled(index));
     },
     first() {
       reset();
       frame(0);
     },
-    /** Where the glowing constellation sits on the canvas. */
-    spot(): [number, number] {
-      const c = figure(scene?.pick ?? null);
-      if (!scene || !c) return [CX, CY];
-      const mid = scene.horizontal(c.mid);
+    /** Where the glowing constellation of a stop sits on the canvas. The last stop by default. */
+    spot(index = (scene?.stops.length ?? 0) - 1): [number, number] {
+      const stop = scene?.stops[index];
+      const c = figure(stop?.pick ?? null);
+      if (!stop || !c) return [CX, CY];
+      const mid = stop.horizontal(c.mid);
       const length = Math.hypot(...mid);
       return project([mid[0] / length, mid[1] / length, mid[2] / length]);
     },
@@ -353,8 +382,9 @@ export function createSky(canvas: HTMLCanvasElement, { watermark = false } = {})
       const tick = (now: number) => {
         start ||= now;
         const t = (now - start) / 1000;
-        frame(Math.min(t, END));
-        if (t < END) raf = requestAnimationFrame(tick);
+        const end = scene?.duration ?? 0;
+        frame(Math.min(t, end));
+        if (t < end) raf = requestAnimationFrame(tick);
         else done?.();
       };
       raf = requestAnimationFrame(tick);

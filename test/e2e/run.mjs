@@ -3,6 +3,7 @@
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -148,11 +149,19 @@ async function flow(name, body) {
   }
 }
 
-async function fillSky(page, { names, message }) {
-  await page.fill("#date", "2025-02-14");
-  const city = page.locator("#city");
-  if (await city.evaluate((el) => el.tagName === "SELECT")) await city.selectOption("Yogyakarta");
-  else await city.fill("Yogyakarta");
+const ONE_NIGHT = [["jadian", "2025-02-14", "Yogyakarta"]];
+
+/** Makes the list of nights exactly `nights`, then writes the names and the message. */
+async function fillSky(page, { names, message, nights = ONE_NIGHT }) {
+  const row = (moment) => page.locator(`#rows [data-moment="${moment}"]`);
+  const wanted = new Set(nights.map(([moment]) => moment));
+  const shown = await page.locator("#rows [data-moment]").evaluateAll((all) => all.map((el) => el.dataset.moment));
+  for (const moment of shown) if (!wanted.has(moment)) await row(moment).locator("[data-remove]").click();
+  for (const [moment, date, city] of nights) {
+    if (!shown.includes(moment)) await page.click(`[data-add="${moment}"]`);
+    await row(moment).locator("[name=date]").fill(date);
+    await row(moment).locator("[name=city]").selectOption(city);
+  }
   await page.fill("#names", names);
   await page.fill("#message", message);
 }
@@ -189,9 +198,20 @@ async function fits(page, name) {
   check(name, passed, passed ? "" : `content is ${found.scroll}px wide, off screen: ${found.cut.join(", ")}`);
 }
 
+/** How long the video for a request should be, from the same running order the page plays. */
+async function seconds(video) {
+  // esbuild ships inside wrangler.
+  const fromWrangler = createRequire(createRequire(import.meta.url).resolve("wrangler/package.json"));
+  const { build } = fromWrangler("esbuild");
+  const bundle = await build({ entryPoints: ["src/sky/timeline.ts"], bundle: true, format: "esm", write: false });
+  const code = Buffer.from(bundle.outputFiles[0].contents).toString("base64");
+  const { timeline } = await import(`data:text/javascript;base64,${code}`);
+  return timeline(video).duration;
+}
+
 /** Fills the form and presses #buy. Returns the order code DOKU's page was opened with. */
 async function order(page, site, who, press) {
-  await page.goto(`${site}/`);
+  await page.goto(`${site}/${who.query ?? ""}`);
   await fillSky(page, who);
   await page.fill("#email", who.email);
   await page.locator("#buy")[press]();
@@ -201,8 +221,8 @@ async function order(page, site, who, press) {
   return code;
 }
 
-async function probe(file) {
-  const name = "desktop: the saved file is a 1080x1920 h264 MP4 of 13 to 16 seconds";
+async function probe(flow, file, length) {
+  const name = `${flow}: the saved file is a 1080x1920 h264 MP4 of ${length} seconds`;
   const args = ["-v", "error", "-select_streams", "v:0", "-of", "json"];
   args.push("-show_entries", "stream=codec_name,width,height:format=format_name,duration", file);
   let output;
@@ -214,16 +234,17 @@ async function probe(file) {
   }
   const { streams, format } = JSON.parse(output);
   const [video] = streams;
-  const seconds = Number(format.duration);
+  const recorded = Number(format.duration);
   check(
     name,
     format.format_name.includes("mp4") &&
       video?.codec_name === "h264" &&
       video.width === 1080 &&
       video.height === 1920 &&
-      seconds >= 13 &&
-      seconds <= 16,
-    `${format.format_name.split(",").includes("mp4") ? "mp4" : format.format_name} ${video?.codec_name} ${video?.width}x${video?.height} ${seconds}s`,
+      // The recording stops a moment after the last frame.
+      recorded >= length - 0.5 &&
+      recorded <= length + 1.5,
+    `${format.format_name.split(",").includes("mp4") ? "mp4" : format.format_name} ${video?.codec_name} ${video?.width}x${video?.height} ${recorded}s`,
   );
 }
 
@@ -244,18 +265,79 @@ async function desktop(site) {
   await download.saveAs(file);
   const { size } = statSync(file);
   check("desktop: #save-video downloads the video", size > 100_000, `${download.suggestedFilename()}, ${size} bytes`);
-  await probe(file);
+  await probe("desktop", file, 14);
+}
+
+/** Buys a video of three nights and a reunion that is still to come. */
+async function nights(site) {
+  const page = await open("nights", { viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+  await page.goto(`${site}/`);
+  await page.fill("#names", "Nadia & Fajar");
+  await page.fill("#email", "e2e-nights@example.com");
+  await page.click("#buy");
+  check(
+    "nights: our example dates cannot be bought",
+    (await page.locator("#out").textContent()).includes("masih contoh"),
+  );
+  const reunion = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
+  const who = {
+    names: "Nadia & Fajar",
+    message: "tiga malam, satu langit",
+    email: "e2e-nights@example.com",
+    nights: [
+      ["lahir_kamu", "2002-03-09", "Surabaya"],
+      ["lahir_aku", "2003-07-21", "Medan"],
+      ["jadian", "2025-02-14", "Yogyakarta"],
+      ["ketemu_lagi", reunion, "Medan"],
+    ],
+  };
+  const code = await order(page, site, who, "click");
+  const video = {
+    template: "pasangan",
+    names: who.names,
+    message: who.message,
+    nights: who.nights.map(([moment, date, city]) => ({ moment, date, time: "20:00", city, glow: "auto" })),
+  };
+  const paid = await fetch(`${fake.url}/pay?i=${code}`);
+  if (!paid.ok) throw new Error(`fake DOKU /pay answered ${paid.status}`);
+  await page.goto(`${site}/video?k=${code}`);
+  await page.locator("#state-ready").waitFor({ timeout: 20_000 });
+  await painted(page);
+  const length = await seconds(video);
+  const downloaded = page.waitForEvent("download", { timeout: 60_000 });
+  downloaded.catch(() => {});
+  await page.click("#save-video");
+  const progress = await page.locator("#progress").textContent();
+  check(
+    "nights: the progress counts to the video's length",
+    progress.includes(`dari ${Math.round(length)} detik`),
+    progress,
+  );
+  // Kept beside the screenshots, to watch.
+  const file = "test/shots/three-nights.mp4";
+  await (await downloaded).saveAs(file);
+  await probe("nights", file, length);
 }
 
 async function phone(site) {
   const device = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
   const page = await open("phone", device);
-  await page.goto(`${site}/`);
+  await page.goto(`${site}/?untuk=ibu`);
   await painted(page);
   check("phone: the preview canvas is drawn", true);
-  await fits(page, "phone: / does not scroll sideways");
+  check("phone: /?untuk=ibu opens the Ibu gift", await page.getByRole("heading", { name: "Malam Ibu" }).isVisible());
+  await fits(page, "phone: /?untuk=ibu does not scroll sideways");
   await page.screenshot({ path: "test/shots/phone-landing.png", fullPage: true });
-  const who = { names: "Ayu & Bima", message: "sampai ketemu lagi", email: "e2e-phone@example.com" };
+  const who = {
+    query: "?untuk=ibu",
+    names: "Ibu & Ayu",
+    message: "makasih ya Bu",
+    email: "e2e-phone@example.com",
+    nights: [
+      ["lahir_ibu", "1975-08-21", "Solo"],
+      ["jadi_ibu", "2004-11-27", "Jakarta"],
+    ],
+  };
   const code = await order(page, site, who, "tap");
   // The page starts on #state-wait, so only judge it once the Worker has answered.
   const answer = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/video");
@@ -310,13 +392,10 @@ async function privacy(site) {
       body: JSON.stringify(body),
     });
   const video = {
+    template: "pasangan",
     names: "Sekar & Bagas",
     message: "rahasia cuma buat kamu",
-    occasion: "Jadian",
-    date: "2025-02-14",
-    time: "20:00",
-    city: "Yogyakarta",
-    glow: "auto",
+    nights: [{ moment: "jadian", date: "2025-02-14", time: "20:00", city: "Yogyakarta", glow: "auto" }],
   };
   const made = await post("/api/order", { video, email: "e2e-privacy@example.com", source: "e2e", visitor: "" });
   const { code } = await made.json();
@@ -353,6 +432,7 @@ async function main() {
 
   await Promise.all([
     flow("desktop", () => desktop(shop.url)),
+    flow("nights", () => nights(shop.url)),
     flow("phone", () => phone(shop.url)),
     flow("closed", () => closed(shut.url)),
     flow("privacy", () => privacy(shop.url)),

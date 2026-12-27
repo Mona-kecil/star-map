@@ -12,15 +12,8 @@ const { build } = fromWrangler("esbuild");
 const { Miniflare, convertV4MiniflareOptions } = fromWrangler("miniflare");
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
-const video = {
-  names: "Rani & Dimas",
-  message: "jauh dikit gak papa",
-  occasion: "Jadian",
-  date: "2025-02-14",
-  time: "20:00",
-  city: "Yogyakarta",
-  glow: "auto",
-};
+const night = { moment: "jadian", date: "2025-02-14", time: "20:00", city: "Yogyakarta", glow: "auto" };
+const video = { template: "pasangan", names: "Rani & Dimas", message: "jauh dikit gak papa", nights: [night] };
 
 type Event = { api_key: string; event: string; distinct_id: string; properties: Record<string, unknown> };
 const events: Event[] = [];
@@ -291,7 +284,8 @@ test.concurrent("a bad email or video makes no order", async () => {
   const long = `${"a".repeat(109)}@example.com`;
   for (const email of ["", "bukan email", "a@b", "a b@example.com", "<x>@example.com", long, 5, undefined])
     expect(await order({ email })).toEqual({ http: 400, error: "email" });
-  for (const bad of [undefined, null, "video", { ...video, city: "Atlantis" }, { ...video, names: "" }])
+  const lost = { ...video, nights: [{ ...night, city: "Atlantis" }] };
+  for (const bad of [undefined, null, "video", lost, { ...video, names: "" }])
     expect(await order({ video: bad })).toEqual({ http: 400, error: "video" });
   for (const body of ["", "null", "{", "[]"])
     expect(await post(shop.site, "/api/order", body)).toEqual({ http: 400, error: "video" });
@@ -416,4 +410,20 @@ test.concurrent("a DOKU that is down or talks nonsense gives 502", async () => {
   expect(await through.db.prepare("SELECT status FROM orders WHERE email = ?").bind(email).first()).toEqual({
     status: "pending",
   });
+});
+
+test.concurrent("a reunion that has passed is refused in a new order but still opens in a paid one", async () => {
+  const passed = { ...video, nights: [night, { ...night, moment: "ketemu_lagi", date: "2026-01-02" }] };
+  expect(await order({ video: passed })).toEqual({ http: 400, error: "video" });
+  const code = await placed();
+  await patch(code, `status = 'paid', video = '${JSON.stringify(passed)}'`);
+  expect(await look(code)).toEqual({ http: 200, status: "paid", video: passed });
+});
+
+test.concurrent("the largest honest order fits in the body limit", async () => {
+  const wide = (length: number) => "\u{1F319}".repeat(length);
+  const past = ["lahir_kamu", "lahir_aku", "jadian"].map((moment) => ({ ...night, moment, city: "Bandar Lampung" }));
+  const soon = { ...night, moment: "ketemu_lagi", date: `${new Date().getUTCFullYear() + 1}-06-12` };
+  const big = { ...video, names: wide(16), message: wide(30), nights: [...past, soon] };
+  expect(await order({ video: big, email: `${"a".repeat(108)}@example.com` })).toMatchObject({ http: 200 });
 });

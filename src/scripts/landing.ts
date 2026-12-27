@@ -1,84 +1,222 @@
-// The landing page: live preview, the order form and the trip to DOKU.
+// The landing page: which nights, the photos and video of them, the order form and the trip to DOKU.
 import { type OrderInput, type OrderReply, type ShopReply, SOURCE } from "../lib/api";
-import { type CityName, CONSTELLATIONS, type Occasion, parseVideo, PRICE, type VideoRequest } from "../lib/video";
+import {
+  type CityName,
+  CONSTELLATIONS,
+  LIMITS,
+  type MomentId,
+  MOMENTS,
+  type Night,
+  parseVideo,
+  PRICE,
+  type TemplateId,
+  TEMPLATES,
+  type VideoRequest,
+} from "../lib/video";
+import { drawPhoto } from "../sky/photo";
 import { createSky, fontsReady } from "../sky/sky";
 import { track, visitorId } from "./analytics";
 import { byId } from "./dom";
+import { hang } from "./thread";
 
 const input = (id: string) => byId<HTMLInputElement>(id);
-const select = (id: string) => byId<HTMLSelectElement>(id);
 
+const top = byId("top");
 const form = byId<HTMLFormElement>("f");
-const date = input("date");
-const time = input("time");
+const rows = byId("rows");
 const names = input("names");
 const message = input("message");
 const email = input("email");
-const city = select("city");
-const occasion = select("occasion");
-const glow = select("glow");
 const buy = byId<HTMLButtonElement>("buy");
 const out = byId("out");
+const preview = byId<HTMLCanvasElement>("sky");
 
-const sky = createSky(byId<HTMLCanvasElement>("sky"), { watermark: true });
+const sky = createSky(preview, { watermark: true });
 const clean = createSky(document.createElement("canvas"));
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let picked: VideoRequest["glow"] = "auto";
 
-{
+/** `example` nights still have our date, not the buyer's. They can be watched but not bought. */
+type Draft = Night & { example: boolean };
+
+/** Today in the visitor's own calendar, moved by some days, as YYYY-MM-DD. */
+const day = (offset = 0) => {
   const now = new Date();
-  date.max = new Date(+now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-}
-
-// Campaign version. Ads point at /#2026.
-if (location.hash === "#2026") {
-  byId("h1").textContent = "Rewind langit ke malam favorit kalian di 2026";
-  byId("lead").textContent =
-    "Lagu yang sering kamu puter udah ada rekapnya, sekarang giliran malam kalian. Pilih tanggalnya, nanti langit malam ini diputer mundur sampe balik ke situ.";
-  byId("dl").textContent = "Malam favorit kalian";
-  date.value = "2026-02-14";
-  occasion.value = "Malam favorit 2026" satisfies Occasion;
-}
-
-const request = (): VideoRequest => ({
-  date: date.value,
-  time: time.value || "20:00",
-  city: city.value as CityName,
-  occasion: occasion.value as Occasion,
-  glow: picked,
-  names: names.value.trim() || names.placeholder,
-  message: message.value.trim() || message.placeholder,
-});
-
-const BUBBLES: Record<Occasion, (city: string) => string> = {
-  Jadian: (c) => `ini langit ${c} di malam kita jadian`,
-  "Ulang tahun": (c) => `ini langit ${c} di malam kamu lahir`,
-  "Pertama ketemu": (c) => `ini langit ${c} pas kita pertama ketemu`,
-  Nikah: (c) => `ini langit ${c} di malam kita nikah`,
-  "Malam favorit 2026": (c) => `ini langit ${c} di malam favoritku sama kamu tahun ini`,
+  now.setDate(now.getDate() + offset);
+  return new Date(+now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+};
+const EXAMPLES: Record<MomentId, [date: string, city: CityName]> = {
+  lahir_kamu: ["2003-05-12", "Surabaya"],
+  lahir_aku: ["2002-09-30", "Medan"],
+  ketemu: ["2024-08-17", "Yogyakarta"],
+  rasa: ["2024-11-02", "Yogyakarta"],
+  jadian: ["2025-02-14", "Yogyakarta"],
+  nikah: ["2026-06-20", "Bandung"],
+  favorit: ["2026-05-01", "Jakarta"],
+  lahir_ibu: ["1975-08-20", "Solo"],
+  jadi_ibu: ["2004-11-28", "Jakarta"],
+  ketemu_lagi: [day(50), "Yogyakarta"],
+};
+const example = (moment: MomentId): Draft => {
+  const [date, city] = EXAMPLES[moment];
+  return { moment, date, city, time: "20:00", glow: "auto", example: true };
+};
+/** Each template keeps its own nights, so switching back and forth loses nothing. */
+const drafts: Record<TemplateId, Draft[]> = {
+  pasangan: [example("lahir_kamu"), example("lahir_aku"), example("jadian")],
+  ibu: [example("lahir_ibu"), example("jadi_ibu")],
+};
+const PLACEHOLDERS: Record<TemplateId, { names: string; message: string }> = {
+  pasangan: { names: "Rani & Dimas", message: "jauh dikit gak papa, langitnya masih sama" },
+  ibu: { names: "Ibu & Rani", message: "makasih udah jadi Ibuku" },
 };
 
-/** Redraws everything that shows the sky. Null while the date is unusable. */
+let template: TemplateId = top.dataset.template === "ibu" ? "ibu" : "pasangan";
+
+const request = (): VideoRequest => ({
+  template,
+  names: names.value.trim() || names.placeholder,
+  message: message.value.trim() || message.placeholder,
+  nights: drafts[template],
+});
+/** What analytics may know about a request. */
+const about = ({ template, nights }: VideoRequest) => ({ template, nights: nights.length, city: nights[0]!.city });
+
+const isAhead = ({ moment }: Night) => moment === "ketemu_lagi";
+const rowOf = (moment: MomentId) => rows.querySelector<HTMLFieldSetElement>(`[data-moment="${moment}"]`);
+const copyOf = (id: string) =>
+  (byId<HTMLTemplateElement>(id).content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+
+/** Redraws everything that shows the sky. Null while a date is unusable. */
 function sync() {
   const video = request();
   const scene = sky.set(video);
   if (!scene) return null;
+
+  const photos = scene.stops.map((stop) => {
+    const photo = copyOf("photo");
+    const canvas = photo.querySelector("canvas")!;
+    drawPhoto(canvas, stop);
+    photo.querySelector("figcaption")!.textContent = stop.caption;
+
+    const row = stop.moment && rowOf(stop.moment);
+    if (row) {
+      row.querySelector("canvas")!.getContext("2d")!.drawImage(canvas, 0, 0);
+      const glow = row.querySelector<HTMLSelectElement>("[name=glow]")!;
+      glow.replaceChildren(...stop.up.map((id) => new Option(CONSTELLATIONS[id], id)), new Option("Gak usah", "none"));
+      glow.value = stop.pick ?? "none";
+    }
+    return photo;
+  });
+  byId("photos").replaceChildren(...photos);
+  hang();
+  byId("seconds").textContent = String(Math.round(scene.duration));
+
   clean.set(video);
   clean.still();
-  glow.replaceChildren(...scene.up.map((id) => new Option(CONSTELLATIONS[id], id)), new Option("Gak usah", "none"));
-  glow.value = scene.pick ?? "none";
-
   const thumb = byId<HTMLCanvasElement>("thumb");
-  thumb.getContext("2d")?.drawImage(clean.canvas, 0, 0, thumb.width, thumb.height);
+  thumb.getContext("2d")!.drawImage(clean.canvas, 0, 0, thumb.width, thumb.height);
+
+  // The newest night that has happened is the one the page talks about.
+  const index = scene.stops.findLastIndex(({ moment }) => moment && moment !== "ketemu_lagi");
+  const stop = scene.stops[index]!;
+  clean.still(index);
   const zoom = byId<HTMLCanvasElement>("zoom");
-  const [x, y] = clean.spot();
+  const [x, y] = clean.spot(index);
   const r = 230;
   const cx = Math.min(1020 - r, Math.max(60 + r, x));
   const cy = Math.min(1195 - r, Math.max(235 + r, y + 25));
-  zoom.getContext("2d")?.drawImage(clean.canvas, cx - r, cy - r, 2 * r, 2 * r, 0, 0, zoom.width, zoom.height);
-  byId("b1").textContent = BUBBLES[video.occasion](video.city.toLowerCase());
+  zoom.getContext("2d")!.drawImage(clean.canvas, cx - r, cy - r, 2 * r, 2 * r, 0, 0, zoom.width, zoom.height);
+  byId("zoom-caption").textContent = `${stop.caption}, ${stop.date}`;
+  const city = video.nights.find(({ moment }) => moment === stop.moment)!.city.toLowerCase();
+  byId("said").textContent = `${template === "ibu" ? "Bu, " : ""}ini langit ${city} di ${stop.caption}`;
   return { video, scene };
 }
+
+function buildRow(night: Draft) {
+  const row = copyOf("row");
+  row.dataset.moment = night.moment;
+  row.querySelector("legend")!.textContent = MOMENTS[night.moment];
+  const field = <T extends HTMLInputElement | HTMLSelectElement>(name: string) =>
+    row.querySelector<T>(`[name=${name}]`)!;
+  const date = field<HTMLInputElement>("date");
+  date.min = isAhead(night) ? day(1) : `${LIMITS.firstYear}-01-01`;
+  date.max = isAhead(night) ? day(LIMITS.yearsAhead * 365) : day();
+  date.value = night.date;
+  field("city").value = night.city;
+  field("time").value = night.time;
+
+  const note = row.querySelector<HTMLElement>("[data-example]")!;
+  note.hidden = !night.example;
+  row.addEventListener("input", ({ target }) => {
+    const { name, value } = target as HTMLInputElement;
+    if (name === "date") {
+      night.date = value;
+      night.example = false;
+      note.hidden = true;
+    } else if (name === "city") night.city = value as CityName;
+    else if (name === "time") night.time = value || "20:00";
+    else if (name === "glow") night.glow = value as Night["glow"];
+  });
+
+  const remove = row.querySelector<HTMLButtonElement>("[data-remove]")!;
+  remove.setAttribute("aria-label", `Hapus ${MOMENTS[night.moment]}`);
+  // The video needs at least one night that has happened.
+  remove.hidden = !isAhead(night) && drafts[template].filter((other) => !isAhead(other)).length === 1;
+  remove.addEventListener("click", () => {
+    drafts[template] = drafts[template].filter((other) => other !== night);
+    showNights();
+    redraw();
+  });
+  return row;
+}
+
+/** Rebuilds the list after a night was added or removed, or the template changed. */
+function showNights() {
+  const nights = drafts[template];
+  const offered: readonly MomentId[] = TEMPLATES[template].moments;
+  nights.sort((a, b) => offered.indexOf(a.moment) - offered.indexOf(b.moment));
+  rows.replaceChildren(...nights.map(buildRow));
+
+  const full = nights.filter((night) => !isAhead(night)).length >= LIMITS.nights;
+  const free = offered.filter((id) => !nights.some(({ moment }) => moment === id));
+  byId("full").hidden = !full;
+  byId("add").replaceChildren(
+    ...free.map((moment) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.add = moment;
+      button.disabled = full && moment !== "ketemu_lagi";
+      button.textContent = `+ ${MOMENTS[moment]}`;
+      button.addEventListener("click", () => {
+        nights.push(example(moment));
+        showNights();
+        redraw();
+        rowOf(moment)?.querySelector<HTMLInputElement>("[name=date]")?.focus();
+      });
+      return button;
+    }),
+  );
+}
+
+function redraw() {
+  if (sync()) sky.still();
+}
+
+const choices = [...byId("template").querySelectorAll("button")];
+function useTemplate(next: TemplateId) {
+  template = next;
+  top.dataset.template = next;
+  for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === next));
+  names.placeholder = PLACEHOLDERS[next].names;
+  message.placeholder = PLACEHOLDERS[next].message;
+  out.textContent = "";
+  showNights();
+}
+for (const choice of choices)
+  choice.addEventListener("click", () => {
+    useTemplate(choice.value as TemplateId);
+    redraw();
+  });
 
 function play() {
   const drawn = sync();
@@ -89,7 +227,7 @@ function play() {
 }
 function playAsked() {
   const video = play();
-  if (video) track("sky_played", { occasion: video.occasion, city: video.city });
+  if (video) track("sky_played", about(video));
 }
 
 let debounce: ReturnType<typeof setTimeout> | undefined;
@@ -97,19 +235,38 @@ form.addEventListener("input", (event) => {
   out.textContent = "";
   // The email is not on the video, so typing it leaves the preview playing.
   if (event.target === email) return;
-  if (event.target === glow) picked = glow.value as VideoRequest["glow"];
   clearTimeout(debounce);
-  debounce = setTimeout(() => {
-    if (sync()) sky.still();
-  }, 180);
+  debounce = setTimeout(redraw, 180);
 });
+
+/** The first night whose date is empty or out of range. */
+const wrongDate = () =>
+  [...rows.querySelectorAll<HTMLInputElement>("[name=date]")].find((date) => !date.reportValidity());
+
+// The preview plays by itself once, when the visitor first gets to it.
+const arrival = new IntersectionObserver(
+  ([entry]) => {
+    if (!entry?.isIntersecting) return;
+    arrival.disconnect();
+    play();
+  },
+  { threshold: 0.4 },
+);
 byId("go").addEventListener("click", () => {
-  if (!date.value) return date.focus();
-  byId("langit").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+  if (wrongDate()) return;
+  arrival.disconnect();
+  byId("pesen").scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
   playAsked();
 });
 byId("again").addEventListener("click", playAsked);
-fontsReady().then(play);
+addEventListener("resize", hang);
+
+useTemplate(template);
+redraw();
+fontsReady().then(() => {
+  redraw();
+  arrival.observe(preview);
+});
 
 /** Where this visit came from. The first answer is kept for the whole tab session. */
 function visitSource() {
@@ -169,22 +326,38 @@ function complain(text: string, field: HTMLElement) {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (buy.disabled) return;
-  if (!date.value) return complain("Tanggalnya diisi dulu ya.", date);
-  if (!names.value.trim()) return complain("Nama kalian diisi dulu ya, biar muncul di videonya.", names);
+  if (buy.disabled || wrongDate()) return;
+  const untouched = drafts[template].find((night) => night.example);
+  if (untouched)
+    return complain(
+      `Tanggal buat ${MOMENTS[untouched.moment]} masih contoh, ganti dulu ya.`,
+      rowOf(untouched.moment)!.querySelector<HTMLInputElement>("[name=date]")!,
+    );
+  if (!names.value.trim()) return complain("Namanya diisi dulu ya, biar muncul di videonya.", names);
   if (!email.value) return complain("Email kamu diisi dulu ya, buat bukti bayarnya.", email);
   if (!email.validity.valid) return complain(FAILURES.email, email);
   clearTimeout(debounce);
   const drawn = sync();
-  // Send the constellation on screen, so the paid video is the one that was previewed.
-  const video = drawn && parseVideo({ ...drawn.video, glow: drawn.scene.pick ?? "none" });
-  if (!video) return complain(`Tanggalnya dicek lagi ya, cuma bisa dari ${date.min.slice(0, 4)} sampe hari ini.`, date);
+  // Send the constellations on screen, so the paid video is the one that was previewed.
+  const video =
+    drawn &&
+    parseVideo(
+      {
+        ...drawn.video,
+        nights: drawn.video.nights.map((night) => ({
+          ...night,
+          glow: drawn.scene.stops.find(({ moment }) => moment === night.moment)?.pick ?? "none",
+        })),
+      },
+      { fresh: true },
+    );
+  if (!video) return complain(FAILURES.video, buy);
   sky.still();
 
   out.textContent = "";
   buy.disabled = true;
   buy.textContent = "Bentar ya...";
-  track("order_started", { occasion: video.occasion, city: video.city, price: PRICE });
+  track("order_started", { ...about(video), price: PRICE });
   const order: OrderInput = { video, email: email.value, source, visitor: visitorId() };
   let failure: Failure = "network";
   try {

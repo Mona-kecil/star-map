@@ -1,7 +1,7 @@
 // The video page: wait for the payment, then play the clean sky and hand it over.
 import { type VideoInput, videoPath, type VideoReply } from "../lib/api";
 import type { VideoRequest } from "../lib/video";
-import { createSky, END, fontsReady } from "../sky/sky";
+import { createSky, fontsReady } from "../sky/sky";
 import { track } from "./analytics";
 import { byId } from "./dom";
 
@@ -199,9 +199,10 @@ function record(type: string) {
   lock(true);
   share.hidden = true;
   const startedAt = Date.now();
+  const total = Math.round(sky.duration);
   const report = () => {
-    const seconds = Math.min(END, Math.floor((Date.now() - startedAt) / 1000));
-    progress.textContent = `Lagi direkam, ${seconds} dari ${END} detik. Jangan pindah tab dulu.`;
+    const seconds = Math.min(total, Math.floor((Date.now() - startedAt) / 1000));
+    progress.textContent = `Lagi direkam, ${seconds} dari ${total} detik. Jangan pindah tab dulu.`;
   };
   report();
   ticker = setInterval(report, 1000);

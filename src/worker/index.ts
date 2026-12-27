@@ -62,7 +62,7 @@ const order: Handler = async (request, env) => {
   const doku = dokuFrom(env);
   if (!doku) return orderReply({ error: "closed" }, 503);
   const input = await readInput(request);
-  const video = parseVideo(input?.["video"]);
+  const video = parseVideo(input?.["video"], { fresh: true });
   if (!input || !video) return orderReply({ error: "video" }, 400);
   const email = typeof input["email"] === "string" ? input["email"].trim().toLowerCase() : "";
   if (email.length > 120 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email))

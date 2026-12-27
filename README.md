@@ -1,8 +1,8 @@
 # Sky Rewind
 
-Sky Rewind sells a personalised night-sky video as a digital gift in Indonesia. A buyer picks a date and a city, watches a free watermarked preview, pays through DOKU, and the clean 14-second vertical video unlocks in the browser. The site is at https://skyrewind.monosodiums.com.
+Sky Rewind sells a personalised night-sky video as a digital gift in Indonesia. A buyer picks one to three past nights, and may add a night still to come. They watch a free watermarked preview, pay through DOKU, and the clean vertical video, 14 to 23 seconds long, unlocks in the browser. The site is at https://skyrewind.monosodiums.com.
 
-Astro builds static pages into `dist`. A Cloudflare Worker in `src/worker` answers `/api` and keeps orders in D1. The contract between them is `src/lib/api.ts` and `src/lib/video.ts`.
+Astro builds static pages into `dist`. A Cloudflare Worker in `src/worker` answers `/api` and keeps orders in D1. The contract between them is `src/lib/api.ts` and `src/lib/video.ts`. `src/sky/timeline.ts` holds the video's running order, which is also where its length comes from.
 
 ## Run
 
@@ -68,4 +68,4 @@ The deploy passes the PostHog key and host to the Worker too, which reports each
 
 - Stars and constellation lines: d3-celestial, BSD-3-Clause (`src/data/LICENSE-d3-celestial`)
 - Sky positions: Astronomy Engine, MIT
-- Fonts: Young Serif and Instrument Sans, SIL OFL 1.1 (`public/fonts`)
+- Fonts: Italiana, Imperial Script, Nanum Pen Script, Young Serif and Instrument Sans, SIL OFL 1.1 (`public/fonts`)

@@ -1,0 +1,62 @@
+---
+// Two people on two roofs, at the foot of the landing page's dusk. With the "ibu" template the second
+// person walks over to the first roof. The thread is hung between the two antennas, #pole-left and #pole-right.
+---
+
+<svg viewBox="0 0 1440 470" aria-hidden="true">
+  <path
+    fill="#8d5a7d"
+    d="M-300 330 60 290 130 322 190 286 300 332 372 300 470 332 560 312 660 338 760 308 850 336 960 304 1050 330 1130 292 1240 328 1330 296 1740 330V470H-300Z"
+  ></path>
+  <g class="left">
+    <path d="M-300 350H70L150 292H330L410 350 480 366V470H-300Z"></path>
+    <path id="pole-left" d="M178 -6h5v302h-5zM156 6h50v4h-50zM163 20h36v4h-36z"></path>
+    <circle cx="268" cy="247" r="12"></circle>
+    <path d="M256 248q-5 24 0 32h23q4-14 1-30z"></path>
+    <path d="M250 296q-2-31 15-35 16 0 19 18l25 6 5 11z"></path>
+  </g>
+  <g class="right">
+    <path d="M960 372 1060 296H1270L1362 356H1740V470H970Z"></path>
+    <path id="pole-right" d="M1238 -12h5v312h-5zM1216 0h50v4h-50zM1223 14h36v4h-36z"></path>
+    <path d="M1300 250h56v48h-56zM1296 245h64v7h-64zM1303 298h5v44h-5zM1346 298h5v54h-5z"></path>
+    <g class="other">
+      <circle cx="1150" cy="251" r="12"></circle>
+      <path d="M1168 299q3-31-14-36-15 0-18 18l-25 7-5 11z"></path>
+      <path d="M1140 243q3-10 14-9 11 2 9 12-11-7-23-3z"></path>
+    </g>
+  </g>
+  <path d="M-300 404 300 376 480 364 640 378 780 368 960 372 1740 412V472H-300Z"></path>
+</svg>
+
+<style>
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: var(--night);
+  }
+  .other {
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  :global([data-template="ibu"]) .other {
+    transform: translateX(-836px);
+  }
+  @media (max-width: 760px) {
+    .left {
+      transform: translateX(330px);
+    }
+    .right {
+      transform: translateX(-330px);
+    }
+    :global([data-template="ibu"]) .other {
+      transform: translateX(-170px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .other {
+      transition: none;
+    }
+  }
+</style>

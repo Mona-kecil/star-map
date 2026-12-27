@@ -1,121 +1,141 @@
 ---
 import "../components/controls.css";
+import Rooftops from "../components/Rooftops.astro";
 import Page from "../layouts/Page.astro";
-import { CITIES, LIMITS, OCCASIONS, PRICE } from "../lib/video";
+import { CITIES, LIMITS, PRICE, TEMPLATES } from "../lib/video";
 
 const price = `${PRICE / 1000}rb`;
 ---
 
 <Page
-  title="Sky Rewind, video langit di malam kalian jadian"
-  description={`Masukin tanggal jadian kalian, nanti langit malam ini diputer mundur sampe balik ke malam itu. Kado buat yang lagi LDR, ${price}.`}
+  title="Sky Rewind, video langit di malam-malam kalian"
+  description={`Bawa balik langit di malam dia lahir sampe malam kalian jadian, semuanya jadi satu video. Buat pasangan atau buat Ibu, ${price}.`}
 >
-  <main>
-    <div class="in">
-      <div class="brand">Sky Rewind</div>
-      <form class="top" id="f" novalidate>
-        <section class="hero">
-          <h1 id="h1">Langit di malam kalian jadian</h1>
-          <p class="lead" id="lead">
-            Masukin tanggalnya, nanti langit malam ini diputer mundur sampe balik ke malam itu. Jadinya video yang bisa
-            langsung kamu kirim ke dia, sejauh apa pun kotanya.
-          </p>
-          <div class="fields">
-            <label>
-              <span id="dl">Tanggal jadian</span>
-              <input id="date" type="date" min={`${LIMITS.firstYear}-01-01`} value="2025-02-14" />
-            </label>
-            <label>
-              Lagi di kota mana
-              <select id="city">
-                {Object.keys(CITIES).map((name) => (
-                  <option selected={name === "Yogyakarta"}>{name}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div>
-            <button class="btn full" type="button" id="go">
-              Puter langitnya
+  <main id="top" data-template="pasangan">
+    <script is:inline>
+      // Ads for the Ibu gift point at /?untuk=ibu. This runs before the first paint, so the page never changes its mind.
+      if (new URLSearchParams(location.search).get("untuk") === "ibu")
+        document.getElementById("top").dataset.template = "ibu";
+    </script>
+    <section class="hero" id="hero">
+      <div class="nav">
+        <div class="brand">Sky Rewind</div>
+        <div class="pick" id="template" role="group" aria-label="Buat siapa">
+          {Object.entries(TEMPLATES).map(([id, { label }]) => (
+            <button type="button" value={id} aria-pressed={id === "pasangan" ? "true" : "false"}>
+              {label}
             </button>
-          </div>
-          <p class="fine">Liat contohnya gratis. Kalo suka, versi bersih tanpa tulisan contoh harganya {price}.</p>
-        </section>
-        <section class="sky" id="langit" aria-label="Contoh video">
-          <div>
-            <canvas
-              id="sky"
-              width="1080"
-              height="1920"
-              role="img"
-              aria-label="Video langit yang diputer mundur"
-            ></canvas>
-            <button class="link" type="button" id="again">
-              Puter dari awal
-            </button>
-          </div>
-        </section>
-        <section class="make" id="pesen">
-          <h2>Sekarang bikin jadi punya kalian</h2>
-          <div class="fields">
-            <label class="wide">
-              Nama kalian
-              <input id="names" maxlength={LIMITS.names} placeholder="Rani & Dimas" autocomplete="off" />
-            </label>
-            <label class="wide">
-              Pesan buat dia
-              <input
-                id="message"
-                maxlength={LIMITS.message}
-                placeholder="jauh dikit gak papa, langitnya masih sama"
-                autocomplete="off"
-              />
-            </label>
-            <label>
-              Momennya
-              <select id="occasion">
-                {Object.keys(OCCASIONS).map((name) => (
-                  <option>{name}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Rasi bintang yang nyala<select id="glow"></select>
-            </label>
-            <label class="wide">
-              Jam berapa
-              <input id="time" type="time" value="20:00" />
-              <small>Lupa jamnya? Biarin aja jam 8 malem.</small>
-            </label>
-            <label class="wide">
-              Email kamu
-              <input id="email" type="email" maxlength="254" autocomplete="email" required />
-              <small>Buat bukti bayar dari DOKU.</small>
-            </label>
-          </div>
-          <ul class="gets">
-            <li>Video 14 detik yang pas buat WA, Story, sama TikTok</li>
+          ))}
+        </div>
+      </div>
+      <div data-for="pasangan">
+        <h1>
+          Beda kota
+          <br />
+          <em>satu langit</em>
+        </h1>
+        <p class="lead">
+          Bawa balik langit di malam kamu lahir, malam dia lahir, sama malam kalian jadian. Semuanya jadi satu video
+          buat dia.
+        </p>
+      </div>
+      <div data-for="ibu">
+        <h1>
+          Malam Ibu
+          <br />
+          <em>jadi Ibu</em>
+        </h1>
+        <p class="lead">
+          Bawa balik langit di malam Ibu lahir sama malam Ibu pertama kali gendong anaknya. Semuanya jadi satu video
+          buat Ibu.
+        </p>
+      </div>
+      <div class="scene">
+        <Rooftops />
+      </div>
+      <svg id="thread" aria-hidden="true">
+        <path></path>
+      </svg>
+      <div id="photos"></div>
+      <a class="btn" href="#malam">
+        Pilih malamnya
+      </a>
+    </section>
+
+    <form id="f" novalidate>
+      <section class="nights" id="malam">
+        <h2 data-for="pasangan">
+          Malam mana aja yang mau kamu <em>simpen?</em>
+        </h2>
+        <h2 data-for="ibu">
+          Malamnya Ibu yang mau kamu <em>simpen?</em>
+        </h2>
+        <p class="sub">
+          Pilih sampe tiga malam. Kalo udah tau kapan ketemu lagi, malam itu bisa ditambahin juga buat penutupnya.
+        </p>
+        <div id="rows"></div>
+        <div id="add"></div>
+        <p class="fine" id="full" hidden>
+          Udah tiga malam. Hapus satu dulu kalo mau ganti sama yang lain.
+        </p>
+        <button class="btn wide" type="button" id="go">
+          Liat videonya
+        </button>
+        <p class="fine">Liat dulu gratis. Kalo suka, videonya {price}.</p>
+      </section>
+
+      <section class="order in" id="pesen">
+        <div class="preview">
+          <canvas id="sky" width="1080" height="1920" role="img" aria-label="Video langit yang diputer mundur"></canvas>
+          <button class="link" type="button" id="again">
+            Puter dari awal
+          </button>
+        </div>
+        <div class="make">
+          <h2>
+            Tinggal tulis <em>pesannya</em>
+          </h2>
+          <label>
+            <span data-for="pasangan">Nama kalian</span>
+            <span data-for="ibu">Nama Ibu sama nama kamu</span>
+            <input id="names" maxlength={LIMITS.names} autocomplete="off" />
+          </label>
+          <label>
+            <span data-for="pasangan">Pesan buat dia</span>
+            <span data-for="ibu">Pesan buat Ibu</span>
+            <input id="message" maxlength={LIMITS.message} autocomplete="off" />
+          </label>
+          <label>
+            Email kamu
+            <input id="email" type="email" maxlength="254" autocomplete="email" required />
+            <small>Buat bukti bayar dari DOKU.</small>
+          </label>
+          <ul>
+            <li>
+              Video <span id="seconds">23</span> detik yang pas buat WA, Story, sama TikTok
+            </li>
             <li>Gambar langitnya buat wallpaper atau dicetak</li>
             <li>Bisa dicek dulu sebelum bayar, jadi gak bakal salah ketik</li>
           </ul>
           <p class="note" id="test-note" hidden>
             Mode coba, belum pake uang beneran
           </p>
-          <div>
-            <button class="btn full" type="submit" id="buy" disabled>
-              Bayar {price}
-            </button>
-          </div>
+          <button class="btn wide" type="submit" id="buy" disabled>
+            Bayar {price}
+          </button>
           <p class="fine">
             Bayar sekali pake QRIS, e-wallet, atau transfer. Abis itu videonya langsung bisa disimpen di sini.
           </p>
           <div id="out" role="status"></div>
-        </section>
-      </form>
-    </div>
-    <div class="in row">
-      <div>
-        <h2>Kirim pas jam 12 malem</h2>
+        </div>
+      </section>
+    </form>
+
+    <section class="row in">
+      <div data-for="pasangan">
+        <h2>
+          Kirim pas jam <em>12 malem</em>
+        </h2>
         <p>
           LDR itu paling berat pas hari penting. Pengen nongol di depan kosnya bawa bunga gak bisa, kirim paket suka
           telat, ujung-ujungnya video call sampe ketiduran.
@@ -124,69 +144,97 @@ const price = `${PRICE / 1000}rb`;
           Nah yang ini tinggal kamu kirim ke chat dia, terus tungguin dia nonton langitnya mundur sampe ke malam kalian.
         </p>
       </div>
+      <div data-for="ibu">
+        <h2>
+          Kirim pas lagi <em>kangen rumah</em>
+        </h2>
+        <p>Bilang sayang langsung ke Ibu tuh suka canggung, ujung-ujungnya cuma nanya udah makan apa belum.</p>
+        <p>
+          Nah yang ini tinggal kamu kirim ke WA Ibu, terus tungguin Ibu nonton langitnya mundur sampe ke malam Ibu jadi
+          Ibu.
+        </p>
+      </div>
       <figure class="chat">
-        <div class="bub v">
+        <div class="bubble film">
           <canvas id="thumb" width="400" height="711" role="img" aria-label="Video langit di dalam chat"></canvas>
         </div>
-        <div class="bub" id="b1"></div>
-        <div class="bub">sekarang beda kota, tapi langitnya masih yang ini</div>
+        <div class="bubble" id="said"></div>
+        <div class="bubble" data-for="pasangan">
+          sekarang beda kota, tapi langitnya masih yang ini
+        </div>
+        <div class="bubble" data-for="ibu">
+          makasih ya Bu, udah jadi Ibuku
+        </div>
         <figcaption>Contoh chatnya</figcaption>
       </figure>
-    </div>
-    <div class="in row">
-      <div class="zoom">
+    </section>
+
+    <section class="row real in">
+      <figure class="polaroid still">
         <canvas id="zoom" width="760" height="760" role="img" aria-label="Rasi bintang dari dekat"></canvas>
-      </div>
+        <figcaption id="zoom-caption"></figcaption>
+      </figure>
       <div>
-        <h2>Bintangnya beneran di situ malam itu</h2>
+        <h2>
+          Bintangnya <em>beneran</em> di situ malam itu
+        </h2>
         <p>
-          Posisi bintang, bulan, sama planetnya dihitung dari tanggal, jam, dan kota kalian. Kalo malam itu bulannya
+          Posisi bintang, bulan, sama planetnya dihitung dari tanggal, jam, dan kotanya. Kalo malam itu bulannya
           purnama, di videonya juga purnama.
         </p>
         <p>
-          Kamu juga bisa milih satu rasi buat dibikin nyala. Orion misalnya, orang Jawa nyebutnya Waluku atau bajak
-          sawah, dan dulu petani nungguin dia muncul buat tau kapan mulai nanam.
+          Tiap malam ada satu rasi yang nyala, dan kamu bisa milih yang mana. Orion misalnya, orang Jawa nyebutnya
+          Waluku atau bajak sawah, dan dulu petani nungguin dia muncul buat tau kapan mulai nanam.
         </p>
       </div>
-    </div>
+    </section>
+
     <div class="dawn">
-      <div class="in">
-        <section class="faq">
-          <h2>Yang sering bikin ragu</h2>
-          <details>
-            <summary>Aku lupa jam berapa jadiannya</summary>
-            <p>Santai, biarin aja jam 8 malem. Beda sejam cuma bikin langitnya geser dikit.</p>
-          </details>
-          <details>
-            <summary>Jadiannya siang, masih bisa?</summary>
-            <p>
-              Bisa. Bintangnya tetep ada di atas kalian, cuma kalah terang sama matahari. Mau pake jam aslinya atau
-              malamnya, bebas.
-            </p>
-          </details>
-          <details>
-            <summary>Kok zodiakku gak ada?</summary>
-            <p>
-              Sekitar ulang tahunmu, zodiakmu lagi deket sama matahari. Jadi dia naiknya siang, malamnya susah keliatan.
-            </p>
-          </details>
-          <details>
-            <summary>Buat ulang tahun dia bisa gak?</summary>
-            <p>Bisa banget. Ganti momennya jadi ulang tahun terus masukin tanggal lahir dia.</p>
-          </details>
-          <details>
-            <summary>Dikirimnya gimana?</summary>
-            <p>
-              Abis bayar kamu langsung balik ke sini dan videonya bisa disimpen. Linknya bisa dibuka lagi kapan aja,
-              jadi simpen linknya ya.
-            </p>
-          </details>
-        </section>
-      </div>
-      <section class="end in">
-        <h2>Udah malem berapa kalian gak ketemu?</h2>
-        <a class="btn" href="#pesen">
-          Bikin punya kalian, {price}
+      <section class="faq">
+        <h2>
+          Yang sering bikin <em>ragu</em>
+        </h2>
+        <details>
+          <summary>Aku lupa jam berapa kejadiannya</summary>
+          <p>Santai, biarin aja jam 8 malem. Beda sejam cuma bikin langitnya geser dikit.</p>
+        </details>
+        <details>
+          <summary>Kejadiannya siang, masih bisa?</summary>
+          <p>
+            Bisa. Bintangnya tetep ada di atas kalian, cuma kalah terang sama matahari. Mau pake jam aslinya atau
+            malamnya, bebas.
+          </p>
+        </details>
+        <details>
+          <summary>Malam ketemu lagi kan belum kejadian, kok langitnya udah ada?</summary>
+          <p>
+            Bintang geraknya teratur, jadi langit taun depan udah bisa dihitung dari sekarang. Yang gak bisa ditebak
+            cuma mendungnya.
+          </p>
+        </details>
+        <details>
+          <summary>Kok zodiakku gak ada?</summary>
+          <p>
+            Sekitar ulang tahunmu, zodiakmu lagi deket sama matahari. Jadi dia naiknya siang, malamnya susah keliatan.
+          </p>
+        </details>
+        <details>
+          <summary>Dikirimnya gimana?</summary>
+          <p>
+            Abis bayar kamu langsung balik ke sini dan videonya bisa disimpen. Linknya bisa dibuka lagi kapan aja, jadi
+            simpen linknya ya.
+          </p>
+        </details>
+      </section>
+      <section class="end">
+        <h2 data-for="pasangan">
+          Udah malem berapa kalian gak <em>ketemu?</em>
+        </h2>
+        <h2 data-for="ibu">
+          Kapan terakhir kamu nelpon <em>Ibu?</em>
+        </h2>
+        <a class="btn" href="#malam">
+          Bikin videonya, {price}
         </a>
         <footer>
           <p>Sky Rewind. Data bintangnya dari d3-celestial, hitungannya pake Astronomy Engine.</p>
@@ -196,6 +244,50 @@ const price = `${PRICE / 1000}rb`;
         </footer>
       </section>
     </div>
+
+    <template id="photo">
+      <figure class="polaroid">
+        <canvas width="400" height="400" aria-hidden="true"></canvas>
+        <figcaption></figcaption>
+      </figure>
+    </template>
+    <template id="row">
+      <fieldset class="night">
+        <canvas width="400" height="400" aria-hidden="true"></canvas>
+        <div class="title">
+          <legend></legend>
+          <button type="button" data-remove>
+            Hapus
+          </button>
+        </div>
+        <label>
+          Tanggal
+          <input type="date" name="date" />
+          <small data-example>Ini masih contoh, ganti ya</small>
+        </label>
+        <label>
+          Kota
+          <select name="city">
+            {Object.keys(CITIES).map((name) => (
+              <option>{name}</option>
+            ))}
+          </select>
+        </label>
+        <details>
+          <summary>Ganti jam atau rasinya</summary>
+          <div>
+            <label>
+              Jam
+              <input type="time" name="time" />
+            </label>
+            <label>
+              Rasi yang nyala
+              <select name="glow"></select>
+            </label>
+          </div>
+        </details>
+      </fieldset>
+    </template>
   </main>
 </Page>
 
@@ -203,7 +295,7 @@ const price = `${PRICE / 1000}rb`;
   import "../scripts/landing";
 </script>
 
-<!-- Star and constellation data: d3-celestial, (c) 2015 Olaf Frohn, BSD-3-Clause. Astronomy Engine, (c) Don Cross, MIT. Fonts: Young Serif, Instrument Sans, SIL OFL 1.1. -->
+<!-- Star and constellation data: d3-celestial, (c) 2015 Olaf Frohn, BSD-3-Clause. Astronomy Engine, (c) Don Cross, MIT. Fonts: Italiana, Imperial Script, Nanum Pen Script, Young Serif, Instrument Sans, SIL OFL 1.1. -->
 
 <style>
   :global(html) {
@@ -212,79 +304,274 @@ const price = `${PRICE / 1000}rb`;
   main {
     overflow: clip;
   }
+  main[data-template="pasangan"] [data-for="ibu"],
+  main[data-template="ibu"] [data-for="pasangan"] {
+    display: none;
+  }
   .in {
     max-width: 1080px;
     margin: auto;
     padding-inline: clamp(20px, 5vw, 48px);
   }
-  p,
-  ul,
-  figure {
+  figure,
+  fieldset,
+  legend,
+  ul {
     margin: 0;
     padding: 0;
-  }
-  h1 {
-    font-size: clamp(2.5rem, 5.4vw, 3.75rem);
-    line-height: 1.04;
-    letter-spacing: -0.015em;
+    border: 0;
   }
   h2 {
-    font-size: clamp(1.8rem, 4.2vw, 2.7rem);
-    line-height: 1.12;
-    letter-spacing: -0.01em;
+    font-size: clamp(2.5rem, 5.4vw, 4rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
   }
-  .top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 372px);
-    grid-template-areas: "hero sky" "make sky";
-    column-gap: clamp(36px, 7vw, 88px);
-    padding-bottom: 96px;
+  em {
+    font: 400 1.25em/0.7 var(--script);
+    letter-spacing: 0;
   }
+
   .hero {
-    grid-area: hero;
-    padding-top: clamp(12px, 5vw, 56px);
-    display: grid;
-    gap: 22px;
-    align-content: start;
+    position: relative;
+    height: clamp(850px, 100svh, 960px);
+    overflow: hidden;
+    text-align: center;
+    background: linear-gradient(#35417f 0, #6d619f 30%, #c98099 56%, #f7ac88 76%, #ffd6a6 92%);
   }
-  .sky {
-    grid-area: sky;
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 45%;
+    background:
+      radial-gradient(1.4px 1.4px at 30px 40px, #fff, #fff0), radial-gradient(1px 1px at 120px 90px, #fffc, #fff0),
+      radial-gradient(1.2px 1.2px at 210px 30px, #fffb, #fff0), radial-gradient(1px 1px at 270px 150px, #fff9, #fff0),
+      radial-gradient(1.6px 1.6px at 170px 190px, #fffd, #fff0), radial-gradient(1px 1px at 60px 170px, #fff8, #fff0);
+    background-size:
+      310px 230px,
+      270px 210px,
+      350px 250px,
+      290px 270px,
+      410px 290px,
+      330px 310px;
+    mask: linear-gradient(#000, #0000);
   }
-  .sky > div {
-    position: sticky;
-    top: 20px;
+  .hero > * {
+    position: relative;
+    z-index: 3;
   }
-  .make {
-    grid-area: make;
-    padding-top: 72px;
-    display: grid;
-    gap: 22px;
-    align-content: start;
+  .nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 1180px;
+    margin: auto;
+    padding: 8px 24px 0;
+  }
+  .pick {
+    display: flex;
+    gap: 4px;
+    background: #2b205059;
+    border-radius: 99px;
+    padding: 4px;
+  }
+  .pick button {
+    font: inherit;
+    font-size: 16px;
+    font-weight: 550;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 99px;
+    padding: 9px 17px;
+    cursor: pointer;
+  }
+  .pick [aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--dark);
+  }
+  h1 {
+    font-size: clamp(4rem, 8vw, 6.6rem);
+    line-height: 0.8;
+    letter-spacing: -0.03em;
+    margin-top: clamp(14px, 2.4vh, 36px);
+  }
+  h1 em {
+    font-size: 1.2em;
+    line-height: 0.72;
+    display: inline-block;
+    padding-inline: 0.08em;
   }
   .lead {
-    color: var(--soft);
-    font-size: 1.12rem;
+    max-width: 46ch;
+    margin: 22px auto 0;
+    padding-inline: 24px;
+    font-size: 1.1rem;
+    text-wrap: balance;
   }
-  .fields {
+  .hero > .scene {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    bottom: 0;
+    width: 1440px;
+    height: 470px;
+    translate: -50% 0;
+  }
+  .hero > #thread {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    fill: none;
+    stroke: var(--red);
+    stroke-width: 2.6;
+  }
+  .hero > #photos {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .hero > .btn {
+    position: absolute;
+    bottom: 26px;
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  .polaroid {
+    --w: 152px;
+    position: absolute;
+    width: var(--w);
+    padding: calc(var(--w) * 0.05) calc(var(--w) * 0.05) 0;
+    background: var(--card);
+    color: var(--dark);
+    box-shadow:
+      0 14px 26px -8px #1d173399,
+      0 2px 4px #1d173333;
+    transform-origin: 50% -4px;
+    animation: sway 5s ease-in-out infinite alternate;
+  }
+  .polaroid:nth-child(2) {
+    animation-delay: -1.3s;
+  }
+  .polaroid:nth-child(3) {
+    animation-delay: -2.6s;
+  }
+  .polaroid:nth-child(4) {
+    animation-delay: -3.9s;
+  }
+  @keyframes sway {
+    from {
+      rotate: -2.4deg;
+    }
+    to {
+      rotate: 2.2deg;
+    }
+  }
+  .polaroid::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -11px;
+    width: 9px;
+    height: 25px;
+    margin-left: -5px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #d9a566, #f0c78f 45%, #c18a4c);
+    box-shadow: 0 2px 3px #0005;
+  }
+  .polaroid figcaption {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 14px;
+    place-content: center;
+    text-align: center;
+    text-wrap: balance;
+    font: 400 max(14px, calc(var(--w) * 0.135)) / 0.95 var(--hand);
+    min-height: calc(var(--w) * 0.34);
   }
-  .wide {
-    grid-column: 1/-1;
+  .polaroid.still {
+    --w: min(380px, 100%);
+    position: relative;
+    margin-inline: auto;
+    padding: 18px 18px 0;
+    rotate: -2deg;
+    animation: none;
+  }
+  .polaroid.still figcaption {
+    font-size: 2rem;
+    min-height: 76px;
+  }
+
+  .nights {
+    max-width: 968px;
+    margin: auto;
+    padding: 64px 24px 80px;
+    text-align: center;
+  }
+  .sub {
+    color: var(--soft);
+    max-width: 48ch;
+    margin: 16px auto 34px;
+    text-wrap: balance;
+  }
+  #rows {
+    display: grid;
+    gap: 18px;
+    text-align: left;
+  }
+  .night {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 8px 20px;
+    min-width: 0;
+    padding: 14px 20px 14px 14px;
+    border-radius: 4px;
+    background: var(--card);
+    color: var(--dark);
+    box-shadow: 0 16px 30px -14px #000a;
+  }
+  .night canvas {
+    grid-row: 1 / 4;
+  }
+  .title {
+    grid-column: 2 / 4;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  legend {
+    font: 400 2rem/1 var(--hand);
+  }
+  .title button {
+    font: inherit;
+    font-size: 15px;
+    color: #6b5f86;
+    background: none;
+    border: 0;
+    padding: 8px 0 8px 8px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
   }
   label {
     display: grid;
-    gap: 6px;
-    font-size: 15px;
-    font-weight: 550;
-    min-width: 0;
+    gap: 5px;
     align-content: start;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
   }
   label small {
     font-size: 14px;
     font-weight: 400;
     color: var(--soft);
+  }
+  .night small {
+    color: #a51c2a;
   }
   input,
   select {
@@ -293,51 +580,122 @@ const price = `${PRICE / 1000}rb`;
     font-weight: 400;
     color: var(--ink);
     background: var(--field);
-    border: 1px solid var(--line);
-    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
     height: 50px;
-    padding: 0 13px;
+    padding: 0 12px;
     width: 100%;
     min-width: 0;
     color-scheme: dark;
   }
-  input::placeholder {
-    color: #8a91c4;
+  .night input,
+  .night select {
+    color: var(--dark);
+    background: #fff;
+    border-color: #33264f40;
+    height: 46px;
+    color-scheme: light;
   }
-  .gets {
+  .night :focus-visible {
+    outline-color: var(--red);
+  }
+  input::placeholder {
+    color: #a597cb;
+  }
+  .night details {
+    grid-column: 2 / 4;
+  }
+  .night summary {
+    width: fit-content;
+    padding-block: 6px;
+    font-size: 15px;
+    color: #6b5f86;
+    cursor: pointer;
+  }
+  .night details > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 20px;
+    padding-top: 4px;
+  }
+  #add {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 9px;
+    padding-top: 24px;
+  }
+  #go {
+    margin-top: 30px;
+  }
+  #add :global(button) {
+    font: inherit;
+    font-size: 16px;
+    color: inherit;
+    background: none;
+    border: 1.5px dashed #fff7ec88;
+    border-radius: 99px;
+    padding: 10px 16px;
+    cursor: pointer;
+  }
+  #add :global(button:disabled) {
+    opacity: 0.5;
+    cursor: default;
+  }
+  #add :global(button:hover:enabled) {
+    background: #fff7ec1f;
+  }
+  .wide {
+    width: min(420px, 100%);
+  }
+  .nights .fine {
+    margin: 14px auto 0;
+  }
+
+  .order {
+    display: grid;
+    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+    gap: clamp(36px, 8vw, 96px);
+    align-items: center;
+    padding-block: 32px 96px;
+    scroll-margin-top: 12px;
+  }
+  .make {
+    display: grid;
+    gap: 18px;
+  }
+  .make h2 {
+    margin-bottom: 10px;
+  }
+  .make ul {
     list-style: none;
     display: grid;
     gap: 8px;
-    border-top: 1px solid var(--line);
-    padding-top: 20px;
+    padding-top: 4px;
   }
   .note {
-    font-size: 15px;
     color: var(--warm);
   }
   #out {
     white-space: pre-line;
     background: var(--field);
-    border-radius: 12px;
+    border-radius: 8px;
     padding: 16px;
-    font-size: 15px;
   }
   #out:empty {
     display: none;
   }
+
   .row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: clamp(32px, 7vw, 88px);
+    gap: clamp(40px, 7vw, 88px);
     align-items: center;
-    padding-block: clamp(56px, 9vw, 104px);
-  }
-  .row > div {
-    display: grid;
-    gap: 18px;
+    padding-block: clamp(56px, 8vw, 96px);
   }
   .row p {
     color: var(--soft);
+    margin-top: 18px;
   }
   .chat {
     display: grid;
@@ -346,68 +704,54 @@ const price = `${PRICE / 1000}rb`;
     max-width: 330px;
     margin-inline: auto;
   }
-  .bub {
-    background: #25306e;
+  .bubble {
+    background: #4a3d78;
     border-radius: 18px 18px 5px 18px;
     padding: 11px 15px;
     max-width: 280px;
     line-height: 1.4;
   }
-  .bub.v {
+  .film {
     padding: 5px;
     width: 210px;
   }
-  .bub.v canvas {
+  .film canvas {
     border-radius: 14px;
   }
   .chat figcaption {
-    font-size: 14px;
-    color: var(--soft);
     justify-self: center;
+    font-size: 15px;
+    color: var(--soft);
     padding-top: 10px;
   }
-  .zoom {
-    border-radius: 50%;
-    overflow: hidden;
-    max-width: 380px;
-    margin-inline: auto;
-    width: 100%;
-    border: 2px solid var(--ink);
-  }
+
   .dawn {
-    background: linear-gradient(
-      #0a1130 0,
-      #161d4a 24%,
-      #352c62 42%,
-      #8a5273 54%,
-      #ee9f83 66%,
-      #ffc99a 82%,
-      #ffdcb8 100%
-    );
+    padding-inline: 24px;
+    background: linear-gradient(var(--night) 0, #35306a 34%, #6d619f 50%, #c98099 62%, #f7ac88 74%, #ffd6a6 88%);
   }
   .faq {
     max-width: 720px;
-    padding-block: clamp(48px, 8vw, 88px) 0;
     margin-inline: auto;
+    padding-top: clamp(48px, 8vw, 88px);
   }
   .faq h2 {
-    margin-bottom: 18px;
+    margin-bottom: 22px;
   }
-  details {
-    border-top: 1px solid #58609a;
+  .faq details {
+    border-top: 1px solid #8a7fb8;
   }
-  summary {
-    cursor: pointer;
-    padding: 17px 32px 17px 0;
-    font-weight: 600;
-    font-size: 18px;
-    list-style: none;
+  .faq summary {
     position: relative;
+    list-style: none;
+    padding: 17px 40px 17px 0;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
   }
-  summary::-webkit-details-marker {
+  .faq summary::-webkit-details-marker {
     display: none;
   }
-  summary::after {
+  .faq summary::after {
     content: "+";
     position: absolute;
     right: 6px;
@@ -415,37 +759,26 @@ const price = `${PRICE / 1000}rb`;
     font-size: 24px;
     line-height: 1.1;
   }
-  details[open] summary::after {
+  .faq details[open] summary::after {
     content: "\2212";
   }
-  details p {
+  .faq details p {
     padding-bottom: 20px;
-    color: #d5d8f4;
   }
   .end {
-    text-align: center;
     display: grid;
-    gap: 24px;
+    gap: 28px;
     justify-items: center;
-    padding-block: 420px 56px;
+    padding-block: 440px 48px;
+    text-align: center;
     color: var(--dark);
   }
-  .end .btn {
-    background: var(--dark);
-    color: #fff3e6;
-  }
-  .end .btn:hover {
-    background: #3a2352;
-  }
-  .end .btn:focus-visible {
-    outline-color: var(--dark);
-  }
   .end h2 {
-    font-size: clamp(2.1rem, 6vw, 3.6rem);
-    max-width: 15ch;
+    max-width: 13ch;
+    font-size: clamp(3rem, 7vw, 5rem);
   }
   .end footer {
-    font-size: 14px;
+    font-size: 15px;
     padding-top: 44px;
     max-width: 46ch;
   }
@@ -460,39 +793,84 @@ const price = `${PRICE / 1000}rb`;
     text-underline-offset: 4px;
     padding: 6px;
   }
-  .end nav a:focus-visible {
+  .end :focus-visible {
     outline-color: var(--dark);
   }
-  @media (max-width: 820px) {
-    .top {
+
+  @media (max-width: 760px) {
+    .hero {
+      height: 790px;
+    }
+    .nav {
+      flex-direction: column;
+      padding-top: 0;
+    }
+    .nav .brand {
+      padding-block: 14px 10px;
+    }
+    h1 {
+      font-size: min(17.5vw, 5.4rem);
+      margin-top: 24px;
+    }
+    .lead {
+      font-size: 1rem;
+      margin-block: 18px 0;
+    }
+    .hero > .scene {
+      width: 1000px;
+      height: 326px;
+    }
+    .nights {
+      padding: 48px 16px 60px;
+    }
+    .night {
+      grid-template-columns: 104px minmax(0, 1fr);
+      grid-template-rows: none;
+      column-gap: 14px;
+      padding: 12px;
+    }
+    .night canvas {
+      grid-row: 1 / 5;
+    }
+    .title,
+    .night label,
+    .night details {
+      grid-column: 2;
+    }
+    legend {
+      font-size: 1.55rem;
+    }
+    .night details > div {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "hero" "sky" "make";
-      padding-bottom: 56px;
     }
-    .sky {
-      padding-top: 40px;
-    }
-    .sky > div {
-      position: static;
-      max-width: 360px;
-      margin: auto;
-    }
-    .make {
-      padding-top: 52px;
-    }
+    .order,
     .row {
       grid-template-columns: minmax(0, 1fr);
     }
-    .btn.full {
-      width: 100%;
+    .order {
+      padding-bottom: 56px;
+    }
+    .preview {
+      width: min(340px, 100%);
+      margin-inline: auto;
+    }
+    .real > div {
+      order: -1;
     }
     .end {
-      padding-top: 300px;
+      padding-top: 320px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
     :global(html) {
       scroll-behavior: auto;
+    }
+    .polaroid {
+      animation: none;
+      rotate: -1.4deg;
+    }
+    .polaroid:nth-child(even) {
+      rotate: 1.2deg;
     }
   }
 </style>

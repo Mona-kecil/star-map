@@ -28,15 +28,30 @@ export const CITIES = {
 } as const satisfies Record<string, City>;
 export type CityName = keyof typeof CITIES;
 
-/** Occasion on the form, and the line it puts above the names in the video. */
-export const OCCASIONS = {
-  Jadian: "malam kita jadian",
-  "Ulang tahun": "malam kamu lahir",
-  "Pertama ketemu": "malam pertama kita ketemu",
-  Nikah: "malam kita nikah",
-  "Malam favorit 2026": "malam favorit kita di 2026",
+/** Every kind of night, and its caption in the video. */
+export const MOMENTS = {
+  lahir_kamu: "malam kamu lahir",
+  lahir_aku: "malam aku lahir",
+  ketemu: "malam pertama kita ketemu",
+  rasa: "malam aku mulai suka kamu",
+  jadian: "malam kita jadian",
+  nikah: "malam kita nikah",
+  favorit: "malam favorit kita",
+  lahir_ibu: "malam Ibu lahir",
+  jadi_ibu: "malam Ibu jadi Ibu",
+  ketemu_lagi: "malam kita ketemu lagi",
 } as const;
-export type Occasion = keyof typeof OCCASIONS;
+export type MomentId = keyof typeof MOMENTS;
+
+/** Who the gift is for decides which nights are offered. */
+export const TEMPLATES = {
+  pasangan: {
+    label: "Buat pasangan",
+    moments: ["lahir_kamu", "lahir_aku", "ketemu", "rasa", "jadian", "nikah", "favorit", "ketemu_lagi"],
+  },
+  ibu: { label: "Buat Ibu", moments: ["lahir_ibu", "jadi_ibu", "favorit", "ketemu_lagi"] },
+} as const satisfies Record<string, { label: string; moments: readonly MomentId[] }>;
+export type TemplateId = keyof typeof TEMPLATES;
 
 /** Constellations that get a name. Order is the order of the menu. */
 export const CONSTELLATIONS = {
@@ -71,10 +86,8 @@ export const CONSTELLATIONS = {
 } as const;
 export type ConstellationId = keyof typeof CONSTELLATIONS;
 
-export type VideoRequest = {
-  names: string;
-  message: string;
-  occasion: Occasion;
+export type Night = {
+  moment: MomentId;
   /** Local calendar date, YYYY-MM-DD. */
   date: string;
   /** Local clock time, HH:MM. */
@@ -84,7 +97,16 @@ export type VideoRequest = {
   glow: ConstellationId | "auto" | "none";
 };
 
-export const LIMITS = { names: 32, message: 60, firstYear: 1920 } as const;
+export type VideoRequest = {
+  template: TemplateId;
+  names: string;
+  message: string;
+  /** Oldest first. A "ketemu_lagi" night, the only kind still to come, is therefore last. */
+  nights: Night[];
+};
+
+/** `nights` counts the past nights. One "ketemu_lagi" may come on top. */
+export const LIMITS = { names: 32, message: 60, firstYear: 1920, nights: 3, yearsAhead: 2 } as const;
 export const PRICE = 67_000;
 
 const has = <T extends object>(table: T, key: unknown): key is keyof T =>
@@ -97,24 +119,58 @@ const line = (value: unknown, max: number): string | null => {
 const isDate = (value: unknown): value is string => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const day = new Date(`${value}T00:00:00Z`);
-  // UTC+14 is the furthest ahead any date on Earth can be.
-  return (
-    !Number.isNaN(+day) &&
-    day.toISOString().startsWith(value) &&
-    day.getUTCFullYear() >= LIMITS.firstYear &&
-    +day <= Date.now() + 14 * 3_600_000
-  );
+  return !Number.isNaN(+day) && day.toISOString().startsWith(value) && day.getUTCFullYear() >= LIMITS.firstYear;
 };
 
-/** Parses anything from outside into a VideoRequest, or null when a field is missing or wrong. */
-export function parseVideo(input: unknown): VideoRequest | null {
+/** The real moment of a night, in UTC milliseconds. */
+export const instant = ({ date, time, city }: Pick<Night, "date" | "time" | "city">) =>
+  Date.parse(`${date}T${time}:00+0${CITIES[city].utc}:00`);
+
+/** UTC+14 is the furthest ahead any date on Earth can be. */
+const hasHappened = (date: string) => Date.parse(`${date}T00:00:00Z`) <= Date.now() + 14 * 3_600_000;
+const isWithinReach = (at: number) => {
+  const limit = new Date();
+  limit.setUTCFullYear(limit.getUTCFullYear() + LIMITS.yearsAhead);
+  return at <= +limit;
+};
+
+function parseNight(input: unknown, offered: readonly MomentId[], fresh: boolean): Night | null {
   if (typeof input !== "object" || input === null) return null;
-  const { names, message, occasion, date, time, city, glow } = input as Record<string, unknown>;
+  const { moment, date, time, city, glow } = input as Record<string, unknown>;
+  if (!has(MOMENTS, moment) || !offered.includes(moment)) return null;
+  if (!isDate(date) || typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  if (!has(CITIES, city)) return null;
+  if (glow !== "auto" && glow !== "none" && !has(CONSTELLATIONS, glow)) return null;
+  const night: Night = { moment, date, time, city, glow };
+  if (moment !== "ketemu_lagi") return hasHappened(date) ? night : null;
+  const at = instant(night);
+  return isWithinReach(at) && (!fresh || at > Date.now()) ? night : null;
+}
+
+/**
+ * Parses anything from outside into a VideoRequest, or null when a field is missing or wrong.
+ * `fresh` is for a new order: its "ketemu_lagi" must still be ahead. A stored order keeps opening after that day.
+ */
+export function parseVideo(input: unknown, { fresh = false } = {}): VideoRequest | null {
+  if (typeof input !== "object" || input === null) return null;
+  const { template, names, message, nights } = input as Record<string, unknown>;
   const who = line(names, LIMITS.names);
   const words = line(message, LIMITS.message);
-  if (!who || !words || !isDate(date) || typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
-    return null;
-  if (!has(OCCASIONS, occasion) || !has(CITIES, city)) return null;
-  if (glow !== "auto" && glow !== "none" && !has(CONSTELLATIONS, glow)) return null;
-  return { names: who, message: words, occasion, date, time, city, glow };
+  if (!who || !words || !has(TEMPLATES, template)) return null;
+  if (!Array.isArray(nights) || nights.length > LIMITS.nights + 1) return null;
+
+  const parsed: Night[] = [];
+  for (const one of nights) {
+    const night = parseNight(one, TEMPLATES[template].moments, fresh);
+    if (!night || parsed.some((other) => other.moment === night.moment)) return null;
+    parsed.push(night);
+  }
+  parsed.sort((a, b) => instant(a) - instant(b));
+
+  const again = parsed.findIndex((night) => night.moment === "ketemu_lagi");
+  const past = parsed.length - (again < 0 ? 0 : 1);
+  if (past < 1 || past > LIMITS.nights) return null;
+  // The video ends on the reunion, so nothing may come after it.
+  if (again >= 0 && again !== parsed.length - 1) return null;
+  return { template, names: who, message: words, nights: parsed };
 }

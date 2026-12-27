@@ -30,8 +30,9 @@ export const videoPath = (code: string) => `/video?k=${code}`;
  * Names, messages, emails, codes and exact dates never go to PostHog.
  */
 export type AnalyticsEvents = {
-  sky_played: { occasion: string; city: string };
-  order_started: { occasion: string; city: string; price: number };
+  /** `nights` is how many, and `city` is the first night's. */
+  sky_played: { template: string; nights: number; city: string };
+  order_started: { template: string; nights: number; city: string; price: number };
   order_failed: { reason: string };
   /** Sent by the Worker, once per order. */
   order_paid: { price: number; channel: string | null; source: string };
