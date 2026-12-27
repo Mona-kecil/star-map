@@ -50,6 +50,8 @@ Never put sandbox keys on the live site. A sandbox payment costs nothing, so any
 
 The Worker sends DOKU the address `/api/doku` for payment notifications with each order. Set the same path as the notification URL in DOKU's Back Office.
 
+Cloudflare Bot Fight Mode is on for all of `monosodiums.com`. It challenges servers, so it may also block DOKU's notifications. The video page asks DOKU itself while the buyer waits, so an order still unlocks if they come back to it within 2 days.
+
 ## Analytics
 
 Names, messages, emails and order codes never go to PostHog. Neither do exact dates. The events and the only properties they may carry are listed in `src/lib/api.ts`. The video link carries the order code, so the pages remove it from every address before sending.

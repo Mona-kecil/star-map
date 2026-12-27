@@ -88,6 +88,11 @@ jobs:
               echo "/ and /api/shop answer, price present"
               exit 0
             fi
+            # Bot Fight Mode covers the whole domain and challenges GitHub's servers. The free plan has no exception for one path.
+            if curl -sS -o /dev/null -D - --max-time 10 "$site/api/shop" | grep -qi '^cf-mitigated: challenge'; then
+              echo "::warning title=Live site not checked::Deployed, but Cloudflare Bot Fight Mode blocked this check"
+              exit 0
+            fi
             echo "attempt $attempt: / returned $home, /api/shop returned $shop"
             sleep 10
           done
