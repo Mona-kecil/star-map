@@ -88,6 +88,11 @@ jobs:
               echo "/ and /api/shop answer, price present"
               exit 0
             fi
+            # While Cloudflare Access guards the site, it sends every visitor without a login to its own sign-in page.
+            if [[ "$(curl -sS -o /dev/null -w '%{redirect_url}' --max-time 10 "$site/api/shop" || true)" == https://*.cloudflareaccess.com/* ]]; then
+              echo "::warning title=Live site not checked::Deployed, but Cloudflare Access keeps the site private"
+              exit 0
+            fi
             # Bot Fight Mode covers the whole domain and challenges GitHub's servers. The free plan has no exception for one path.
             if curl -sS -o /dev/null -D - --max-time 10 "$site/api/shop" | grep -qi '^cf-mitigated: challenge'; then
               echo "::warning title=Live site not checked::Deployed, but Cloudflare Bot Fight Mode blocked this check"
