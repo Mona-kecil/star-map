@@ -1,0 +1,231 @@
+---
+// Throwaway: three looks to compare. See src/looks/looks.ts.
+import "../looks/looks.css";
+import { CITIES, LIMITS } from "../lib/video";
+
+const four = [0, 1, 2, 3];
+const who = [
+  ["pasangan", "Buat pasangan"],
+  ["ibu", "Buat Ibu"],
+] as const;
+---
+
+<!doctype html>
+<html lang="id" data-look="diary" data-who="pasangan">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" />
+    <title>Sky Rewind, tiga gaya</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Darumadrop+One&family=Figtree:wght@500;600;700&family=Gaegu:wght@700&family=Gochi+Hand&family=Unbounded:wght@600;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <section class="hero diary">
+      <div class="book">
+        <div class="l">
+          <header>
+            <b class="logo">Sky Rewind</b>
+            <div class="pick">
+              {who.map(([id, label]) => (
+                <button type="button" data-who={id}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </header>
+          <h1 class="pasangan">Diary langit kita berdua</h1>
+          <h1 class="ibu">Diary langit buat Ibu</h1>
+          <p class="lead pasangan">
+            Malam kamu lahir, malam dia lahir, malam kalian jadian. Langitnya ditempel di sini, terus jadi video buat
+            dia.
+          </p>
+          <p class="lead ibu">
+            Malam Ibu lahir, malam Ibu jadi Ibu, malam favorit kalian. Langitnya ditempel di sini, terus jadi video buat
+            Ibu.
+          </p>
+          <a class="cta" href="#maker">
+            Mulai tempel
+          </a>
+        </div>
+        <div class="r">
+          {four.map((n) => (
+            <button type="button" class={`p p${n}`}>
+              <i class="tape" />
+              <canvas data-n={n} />
+              <span class="cap" data-caption={n} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="hero digicam">
+      <header>
+        <b class="logo">Sky Rewind</b>
+        <div class="pick">
+          {who.map(([id, label]) => (
+            <button type="button" data-who={id}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </header>
+      <div class="split">
+        <div>
+          <h1 class="pasangan">Foto langit di malam kalian jadian</h1>
+          <h1 class="ibu">Foto langit di malam Ibu lahir</h1>
+          <p class="lead pasangan">Pilih tanggal sama kotanya. Langit malam itu kefoto, terus jadi video buat dia.</p>
+          <p class="lead ibu">Pilih tanggal sama kotanya. Langit malam itu kefoto, terus jadi video buat Ibu.</p>
+          <a class="cta" href="#maker">
+            Mulai foto
+          </a>
+        </div>
+        <div>
+          <div class="cam">
+            <div class="lcd">
+              <canvas data-n="screen"></canvas>
+              <div class="hud">
+                <span></span>
+                <span class="bat">
+                  <i></i>
+                </span>
+              </div>
+              <div class="flash"></div>
+            </div>
+            <div class="keys">
+              <span class="zoom metal">
+                <button type="button" id="wide" aria-label="Zoom out">
+                  W
+                </button>
+                <button type="button" id="near" aria-label="Zoom in">
+                  T
+                </button>
+              </span>
+              <button type="button" class="pad metal" id="shutter" aria-label="Jepret">
+                <i></i>
+              </button>
+              <span class="two">
+                <button type="button" class="metal" id="before" aria-label="Foto sebelumnya">
+                  ‹
+                </button>
+                <button type="button" class="metal" id="after" aria-label="Foto berikutnya">
+                  ›
+                </button>
+              </span>
+            </div>
+          </div>
+          <div class="roll">
+            {four.map((n) => (
+              <button type="button" aria-label={`Foto ${n + 1}`}>
+                <canvas data-n={n} />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="hero booth">
+      <header>
+        <b class="logo">Sky Rewind</b>
+        <div class="pick">
+          {who.map(([id, label]) => (
+            <button type="button" data-who={id}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </header>
+      <div class="txt">
+        <h1 class="pasangan">Photobox, tapi langitnya yang pose</h1>
+        <h1 class="ibu">Photobox buat Ibu, langitnya yang pose</h1>
+        <p class="lead pasangan">
+          Langit di malam kamu lahir, malam dia lahir, sama malam kalian jadian, difoto satu-satu terus jadi satu video
+          buat dia.
+        </p>
+        <p class="lead ibu">
+          Langit di malam Ibu lahir sama malam Ibu jadi Ibu, difoto satu-satu terus jadi satu video buat Ibu.
+        </p>
+        <a class="cta" href="#maker">
+          Mulai foto
+        </a>
+      </div>
+      <div class="wrap">
+        <button type="button" class="strip k front">
+          {four.map((n) => (
+            <canvas data-n={n} />
+          ))}
+          <span class="names"></span>
+        </button>
+        <button type="button" class="strip w">
+          {[2, 3, 0, 1].map((n) => (
+            <canvas data-n={n} data-yellow />
+          ))}
+          <span class="names"></span>
+        </button>
+      </div>
+    </section>
+
+    <form id="maker">
+      <div class="sheet">
+        <h2 class="pasangan">Pilih malam kalian</h2>
+        <h2 class="ibu">Pilih malam Ibu</h2>
+        <label class="field">
+          Nama di videonya <input id="names" maxlength={LIMITS.names} autocomplete="off" />
+        </label>
+        <div class="nights">
+          {[0, 1, 2].map(() => (
+            <fieldset class="night">
+              <legend />
+              <label>
+                Tanggal
+                <input type="date" min={`${LIMITS.firstYear}-01-01`} required />
+              </label>
+              <label>
+                Kota
+                <select>
+                  {Object.keys(CITIES).map((city) => (
+                    <option>{city}</option>
+                  ))}
+                </select>
+              </label>
+            </fieldset>
+          ))}
+        </div>
+        <button class="cta" id="play">
+          Putar videonya
+        </button>
+        <p class="note">Posisi bintangnya asli, jam 8 malam di kota itu. Pemandangannya cuma gambar.</p>
+      </div>
+    </form>
+
+    <div id="player" role="dialog" aria-label="Contoh video" hidden>
+      <div id="stage"></div>
+      <button type="button" id="close" aria-label="Tutup">
+        ×
+      </button>
+      <button type="button" id="again" hidden>
+        Putar lagi
+      </button>
+    </div>
+
+    <nav id="switch" aria-label="Gaya">
+      <button type="button" data-to="diary">
+        1 Diary
+      </button>
+      <button type="button" data-to="digicam">
+        2 Digicam
+      </button>
+      <button type="button" data-to="booth">
+        3 Photobox
+      </button>
+    </nav>
+    <script>
+      import "../looks/looks";
+    </script>
+  </body>
+</html>

@@ -1,0 +1,1169 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html {
+  scroll-behavior: smooth;
+}
+canvas {
+  display: block;
+  width: 100%;
+}
+button,
+a,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+a {
+  cursor: pointer;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+h1,
+h2 {
+  text-wrap: balance;
+}
+.lead {
+  text-wrap: pretty;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  font:
+    500 17px/1.5 Figtree,
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+  padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 3px solid var(--hot);
+  outline-offset: 3px;
+}
+.cta {
+  display: inline-block;
+  border: 0;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 1.08rem;
+  padding: 17px 32px;
+  background: var(--ink);
+  color: #fff;
+  border-radius: var(--round);
+}
+.cta:active {
+  translate: 0 2px;
+}
+.pick button {
+  border: 0;
+  background: none;
+}
+.hero {
+  display: none;
+}
+html[data-look="diary"] .hero.diary {
+  display: block;
+}
+html[data-look="digicam"] .hero.digicam {
+  display: block;
+}
+html[data-look="booth"] .hero.booth {
+  display: block;
+}
+html[data-who="pasangan"] .ibu,
+html[data-who="ibu"] .pasangan {
+  display: none;
+}
+
+html[data-look="diary"] {
+  --bg: #ffd9e6;
+  --ink: #3a2352;
+  --hot: #e2307a;
+  --round: 12px;
+  --head: 400 3.4rem/1 "Gochi Hand";
+  --label: 700 1.3rem/1.2 Gaegu;
+  --field: #fff;
+  --edge: 2px dashed #c9b3e6;
+}
+html[data-look="digicam"] {
+  --bg: #cdd6ff;
+  --ink: #201c52;
+  --hot: #d92d78;
+  --round: 99px;
+  --head: 800 2.2rem/1.1 Unbounded;
+  --label: 700 1rem/1.3 Figtree;
+  --field: #eef1ff;
+  --edge: 2px solid #0000;
+}
+html[data-look="booth"] {
+  --bg: #a9d8f5;
+  --ink: #1b1b22;
+  --hot: #e4002f;
+  --round: 14px;
+  --head: 400 3.4rem/1 "Darumadrop One";
+  --label: 400 1.35rem/1.2 "Darumadrop One";
+  --field: #fff;
+  --edge: 2px solid #1b1b22;
+}
+html[data-look="diary"] body,
+html[data-look="diary"] #stage {
+  background-image: linear-gradient(90deg, #ff9dbf66 50%, #0000 50%), linear-gradient(#ff9dbf66 50%, #0000 50%);
+  background-size: 44px 44px;
+}
+
+/* 1 Diary */
+.hero.diary {
+  max-width: 1240px;
+  margin: auto;
+  padding: 30px 36px;
+}
+.book {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  min-height: 790px;
+  border-radius: 22px;
+  background: #fffdfb radial-gradient(#c9bfe6 1.3px, #0000 1.6px) 0 0/22px 22px;
+  box-shadow:
+    0 2px 0 #e9d9ec,
+    0 7px 0 #fff,
+    0 9px 0 #e4cfe6,
+    0 30px 44px -16px #8a2f6466;
+}
+.book:before {
+  content: "";
+  position: absolute;
+  left: 44.4%;
+  top: 26px;
+  bottom: 26px;
+  width: 34px;
+  margin-left: -17px;
+  background:
+    radial-gradient(circle at 5px 14px, #d8c6e2 5px, #0000 5.5px),
+    radial-gradient(circle at 29px 14px, #d8c6e2 5px, #0000 5.5px),
+    linear-gradient(#0000 10px, #a7a3c4 10px, #fff 13px, #8d88b0 18px, #0000 18px) 5px 0/24px 100%;
+  background-size:
+    34px 41px,
+    34px 41px,
+    24px 41px;
+  background-repeat: repeat-y;
+}
+.diary .l {
+  padding: 38px 56px 40px 46px;
+  display: flex;
+  flex-direction: column;
+}
+.diary .logo {
+  font: 400 1.7rem "Gochi Hand";
+}
+.diary header {
+  display: contents;
+}
+.diary .pick {
+  order: 9;
+  display: flex;
+  gap: 18px;
+  margin-top: auto;
+  font: 700 1.35rem Gaegu;
+}
+.diary .pick button {
+  padding: 8px 2px;
+}
+.diary .pick [aria-pressed="true"] {
+  background: linear-gradient(#0000 55%, #ffe36e 55% 88%, #0000 88%);
+}
+.diary h1 {
+  font: 400 5.5rem/0.88 "Gochi Hand";
+  letter-spacing: -0.02em;
+  color: #e2307a;
+  rotate: -3deg;
+  margin: 92px 0 0 -4px;
+}
+.diary .lead {
+  margin: 32px 0 26px;
+  font: 700 1.5rem/1.25 Gaegu;
+  max-width: 29ch;
+  word-spacing: -0.12em;
+  letter-spacing: -0.02em;
+}
+.diary .cta {
+  align-self: flex-start;
+}
+.diary .r {
+  position: relative;
+}
+.p {
+  position: absolute;
+  border: 0;
+  background: #fff;
+  padding: 12px 12px 6px;
+  width: 290px;
+  box-shadow:
+    0 10px 20px -8px #46205a77,
+    0 1px 3px #0003;
+  transition:
+    rotate 0.3s,
+    scale 0.3s;
+}
+.p.up {
+  z-index: 3;
+  rotate: 0deg !important;
+  scale: 1.18;
+}
+.p .cap {
+  display: block;
+  font: 400 1.42rem/1.1 "Gochi Hand";
+  padding: 9px 2px 8px;
+  text-align: center;
+}
+.tape {
+  position: absolute;
+  width: 34%;
+  aspect-ratio: 3.4;
+  top: -15px;
+  left: 33%;
+  rotate: -4deg;
+  background: repeating-linear-gradient(90deg, #b9a5f2dd 0 9px, #d9cdfadd 9px 18px);
+}
+.p1 .tape,
+.s1 .tape {
+  background: repeating-linear-gradient(45deg, #ffd95edd 0 7px, #ffeeb0dd 7px 14px);
+  rotate: 5deg;
+}
+.p3 .tape,
+.s3 .tape {
+  background: #ff86b1cc;
+}
+.p0 {
+  left: 46px;
+  top: 46px;
+  rotate: -5deg;
+}
+.p1 {
+  right: 26px;
+  top: 92px;
+  rotate: 4deg;
+}
+.p2 {
+  left: 34px;
+  top: 408px;
+  rotate: 3deg;
+}
+.p3 {
+  right: 36px;
+  top: 438px;
+  rotate: -4deg;
+}
+
+/* 2 Digicam */
+.hero.digicam {
+  max-width: 1200px;
+  margin: auto;
+  padding: 26px 32px 40px;
+}
+.digicam header,
+.booth header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.digicam .logo {
+  font: 800 1.05rem Unbounded;
+  letter-spacing: -0.03em;
+}
+.digicam .pick {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 99px;
+  background: #b5c1fb;
+}
+.digicam .pick button {
+  padding: 9px 16px;
+  border-radius: 99px;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.digicam .pick [aria-pressed="true"] {
+  background: #fff;
+}
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1.32fr;
+  gap: 44px;
+  align-items: center;
+  margin-top: 52px;
+}
+.split > * {
+  min-width: 0;
+}
+.digicam h1 {
+  font: 800 clamp(2.5rem, 4.3vw, 3.7rem)/1.04 Unbounded;
+  letter-spacing: -0.055em;
+}
+.digicam .lead {
+  margin: 22px 0 28px;
+  font-size: 1.12rem;
+  max-width: 33ch;
+}
+.cam,
+.body {
+  background: linear-gradient(165deg, #ffe3ef 0, #ffb9d3 22%, #ff9cc1 55%, #f27fab 100%);
+  box-shadow:
+    inset 0 2px 1px #fff,
+    inset 0 -8px 14px #c94e8066,
+    0 36px 60px -22px #3b2f8c99,
+    0 6px 0 #d9669a;
+}
+.cam {
+  position: relative;
+  border-radius: 46px;
+  padding: 30px 30px 34px;
+  display: grid;
+  grid-template-columns: 1fr 124px;
+  gap: 24px;
+  rotate: 2deg;
+}
+.cam:before {
+  content: "";
+  position: absolute;
+  top: -17px;
+  right: 92px;
+  width: 92px;
+  height: 20px;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(90deg, #aeb6cf, #fff 35%, #d5daea 60%, #9aa3c0);
+}
+.lcd {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 9px solid #1a1830;
+  background: #000;
+  box-shadow: 0 0 0 2px #ffd6e6;
+}
+.lcd canvas {
+  transition: scale 0.5s;
+}
+.lcd canvas.near {
+  scale: 1.5;
+}
+.flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.hud {
+  position: absolute;
+  inset: 0;
+  padding: 12px 15px;
+  color: #fff;
+  font: 700 0.84rem Figtree;
+  text-shadow: 0 1px 3px #000a;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.bat {
+  width: 29px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 3px;
+  padding: 2px;
+  margin-top: 3px;
+}
+.bat i {
+  display: block;
+  height: 100%;
+  width: 66%;
+  background: #fff;
+}
+.keys {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+}
+.metal {
+  border: 0;
+  background: linear-gradient(145deg, #fff, #c3cadf 60%, #98a1bf);
+  box-shadow:
+    0 3px 5px #a83f6f88,
+    inset 0 1px #fff;
+}
+.zoom {
+  width: 96px;
+  height: 40px;
+  border-radius: 99px;
+  display: flex;
+}
+.zoom button {
+  flex: 1;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.pad {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.pad i {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffd3e4, #ff8db9);
+  box-shadow: 0 2px 3px #0003;
+}
+button.metal:active {
+  scale: 0.94;
+}
+.two {
+  display: flex;
+  gap: 10px;
+}
+.two button {
+  width: 46px;
+  height: 40px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0 0 4px;
+}
+.roll {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 34px 8px 0;
+}
+.roll button {
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 4px solid #fff;
+  background: #fff;
+}
+.roll [aria-pressed="true"] {
+  border-color: #ff5c9d;
+}
+
+/* 3 Photobox */
+.hero.booth {
+  position: relative;
+  max-width: 1240px;
+  margin: auto;
+  padding: 26px 36px 0;
+  height: 930px;
+  overflow: clip;
+}
+.booth header {
+  position: relative;
+  z-index: 3;
+}
+.booth .logo {
+  font: 400 1.6rem "Darumadrop One";
+}
+.booth .pick {
+  display: flex;
+  gap: 20px;
+}
+.booth .pick button {
+  padding: 8px 0;
+  font-weight: 700;
+  border-bottom: 3px solid #0000;
+}
+.booth .pick [aria-pressed="true"] {
+  border-color: #e4002f;
+}
+.txt {
+  position: absolute;
+  left: 36px;
+  top: 190px;
+  width: 560px;
+}
+.booth h1 {
+  font: 400 6.1rem/0.9 "Darumadrop One";
+  letter-spacing: -0.02em;
+  color: #e4002f;
+}
+.booth .lead {
+  margin: 38px 0 28px;
+  font-size: 1.15rem;
+  max-width: 34ch;
+}
+.strip {
+  position: absolute;
+  border: 0;
+  width: 262px;
+  padding: 16px 16px 0;
+  box-shadow:
+    0 26px 40px -14px #0a3a5a88,
+    0 1px 3px #0003;
+  transition: scale 0.25s;
+}
+.strip.front {
+  z-index: 2;
+}
+.strip canvas {
+  margin-bottom: 11px;
+}
+.strip span,
+.strip p {
+  display: block;
+  font: 400 1.9rem/1 "Darumadrop One";
+  text-align: center;
+  padding: 12px 0 24px;
+  overflow-wrap: anywhere;
+}
+.k {
+  background: #17161c;
+  color: #fff;
+  right: 318px;
+  top: 64px;
+  rotate: -5deg;
+}
+.w {
+  background: #fff;
+  color: #e4002f;
+  right: 40px;
+  top: 112px;
+  rotate: 6deg;
+}
+
+/* The form, dressed by each look's variables */
+#maker {
+  position: relative;
+  z-index: 4;
+  padding: 44px 20px 30px;
+  scroll-margin-top: 0;
+}
+.sheet {
+  position: relative;
+  max-width: 820px;
+  margin: auto;
+  padding: 44px 48px 40px;
+  background: #fff;
+  border-radius: 28px;
+}
+html[data-look="diary"] .sheet {
+  border-radius: 22px;
+  background: #fffdfb radial-gradient(#c9bfe6 1.3px, #0000 1.6px) 0 0/22px 22px;
+  box-shadow:
+    0 2px 0 #e9d9ec,
+    0 7px 0 #fff,
+    0 9px 0 #e4cfe6;
+}
+html[data-look="booth"] .sheet {
+  border-radius: 0;
+  box-shadow: 0 26px 40px -14px #0a3a5a88;
+}
+h2 {
+  font: var(--head);
+  color: var(--ink);
+  margin-bottom: 26px;
+}
+html:not([data-look="digicam"]) h2 {
+  color: var(--hot);
+}
+.field {
+  display: block;
+  font: var(--label);
+}
+#maker input,
+#maker select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 50px;
+  margin-top: 6px;
+  padding: 0 14px;
+  border: var(--edge);
+  border-radius: 12px;
+  background: var(--field);
+  font: 600 1rem Figtree;
+  color: var(--ink);
+  -webkit-appearance: none;
+  appearance: none;
+}
+#maker select {
+  background: var(--field)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23444' stroke-width='2'/%3E%3C/svg%3E")
+    no-repeat right 14px center;
+  padding-right: 34px;
+}
+.nights {
+  display: grid;
+  gap: 22px;
+  margin: 24px 0 30px;
+}
+.night {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+.night legend {
+  font: var(--label);
+  padding: 0;
+  margin-bottom: 4px;
+}
+.night label {
+  font-size: 0.9rem;
+  min-width: 0;
+}
+.note {
+  margin-top: 16px;
+  font-size: 0.95rem;
+  max-width: 44ch;
+}
+
+/* The switcher stays neutral, so it favours none of the looks */
+#switch {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 16px;
+  background: #111;
+  box-shadow: 0 8px 24px #0006;
+}
+#switch button {
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: #fff;
+  font: 600 0.95rem Figtree;
+  padding: 11px 15px;
+  white-space: nowrap;
+}
+#switch [aria-pressed="true"] {
+  background: #fff;
+  color: #111;
+}
+
+/* The video */
+.playing {
+  overflow: hidden;
+}
+#player {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #0b0b10f2;
+  display: grid;
+  place-items: center;
+  padding: 14px 14px calc(88px + env(safe-area-inset-bottom));
+}
+#stage {
+  position: relative;
+  overflow: hidden;
+  width: min(100vw - 28px, (100dvh - 116px) * 9 / 16);
+  aspect-ratio: 9/16;
+  border-radius: 14px;
+  container-type: size;
+  background-color: var(--bg);
+  color: var(--ink);
+}
+#close {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: #111c;
+  color: #fff;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+#again {
+  position: absolute;
+  bottom: calc(100px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 99px;
+  padding: 13px 24px;
+  background: #111;
+  color: #fff;
+  font-weight: 700;
+}
+.shot {
+  position: absolute;
+  transform-origin: center;
+}
+.paper {
+  position: relative;
+}
+.ink {
+  position: absolute;
+  inset: 0;
+}
+.title,
+.shot .tape,
+.shot figcaption {
+  display: none;
+}
+.caption:empty {
+  display: none;
+}
+html[data-look="diary"] #stage {
+  padding: 0;
+  background-size: 8cqw 8cqw;
+}
+html[data-look="diary"] #stage .layout {
+  position: absolute;
+  inset: 4cqw;
+  border-radius: 4cqw;
+  background: #fffdfb radial-gradient(#c9bfe6 0.35cqw, #0000 0.45cqw) 0 0/5.6cqw 5.6cqw;
+  box-shadow:
+    0 1cqw 0 #fff,
+    0 1.6cqw 0 #e4cfe6;
+}
+html[data-look="diary"] #stage .title {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: 12cqw;
+  padding: 0 12cqw;
+  text-align: center;
+  font: 400 14cqw/0.9 "Gochi Hand";
+  color: #e2307a;
+  rotate: -3deg;
+}
+html[data-look="diary"] .shot {
+  width: 43cqw;
+  padding: 1.8cqw 1.8cqw 0.8cqw;
+  background: #fff;
+  box-shadow:
+    0 1.4cqw 3cqw -1cqw #46205a77,
+    0 0.2cqw 0.5cqw #0003;
+}
+html[data-look="diary"] .shot .tape {
+  display: block;
+  top: -2.2cqw;
+}
+html[data-look="diary"] .shot figcaption {
+  display: block;
+  font: 400 4.4cqw/1.1 "Gochi Hand";
+  text-align: center;
+  padding: 1.3cqw 0 1cqw;
+  white-space: nowrap;
+}
+html[data-look="diary"] .s0 {
+  left: 2cqw;
+  top: 46cqw;
+}
+html[data-look="diary"] .s1 {
+  left: 45.5cqw;
+  top: 51cqw;
+}
+html[data-look="diary"] .s2 {
+  left: 3cqw;
+  top: 95cqw;
+}
+html[data-look="diary"] .s3 {
+  left: 45cqw;
+  top: 100cqw;
+}
+.ending {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  padding: 0 8cqw;
+  overflow-wrap: anywhere;
+}
+html[data-look="diary"] .ending {
+  bottom: 15cqw;
+  font: 400 10cqw/1 "Gochi Hand";
+}
+html[data-look="booth"] .ending {
+  display: none;
+}
+.body {
+  position: absolute;
+  left: 5cqw;
+  right: 5cqw;
+  top: 44cqw;
+  border-radius: 9cqw;
+  padding: 5cqw 5cqw 6cqw;
+}
+.body .layout {
+  position: relative;
+  aspect-ratio: 4/3;
+  border-radius: 3cqw;
+  overflow: hidden;
+  background: #0b0a18;
+  outline: 2cqw solid #1a1830;
+  margin: 1.6cqw;
+}
+.body .shot {
+  width: 50%;
+}
+.body .s1,
+.body .s3 {
+  left: 50%;
+}
+.body .s2,
+.body .s3 {
+  top: 50%;
+}
+.body .keys {
+  flex-direction: row;
+  padding: 5cqw 3cqw 0;
+}
+.body .zoom {
+  width: 20cqw;
+  height: 8cqw;
+}
+.body .pad {
+  width: 19cqw;
+  height: 19cqw;
+}
+.body .key {
+  width: 20cqw;
+  height: 8cqw;
+  border-radius: 3cqw;
+}
+html[data-look="digicam"] .caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 19cqw;
+  padding: 0 8cqw;
+  text-align: center;
+  font: 800 7.2cqw/1.1 Unbounded;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+html[data-look="digicam"] .ending {
+  top: 22cqw;
+  font: 800 9cqw/1.05 Unbounded;
+  letter-spacing: -0.05em;
+}
+html[data-look="booth"] #stage .layout {
+  position: absolute;
+  z-index: 2;
+  left: 26cqw;
+  top: 12cqw;
+  width: 48cqw;
+  height: 153cqw;
+  background: #17161c;
+  box-shadow: 0 4cqw 7cqw -2cqw #0a3a5a88;
+}
+html[data-look="booth"] .shot {
+  left: 3cqw;
+  width: 42cqw;
+}
+html[data-look="booth"] .s0 {
+  top: 3cqw;
+}
+html[data-look="booth"] .s1 {
+  top: 36.5cqw;
+}
+html[data-look="booth"] .s2 {
+  top: 70cqw;
+}
+html[data-look="booth"] .s3 {
+  top: 103.5cqw;
+}
+.foot {
+  position: absolute;
+  left: 2cqw;
+  right: 2cqw;
+  bottom: 5cqw;
+  text-align: center;
+  color: #fff;
+  font: 400 6.4cqw/1 "Darumadrop One";
+  overflow-wrap: anywhere;
+}
+html[data-look="booth"] .caption {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  translate: -50% 0;
+  top: 113cqw;
+  width: max-content;
+  max-width: 88cqw;
+  padding: 2.4cqw 5cqw 3cqw;
+  background: #e4002f;
+  color: #fff;
+  text-align: center;
+  font: 400 8cqw/1 "Darumadrop One";
+}
+#stage .flash {
+  z-index: 9;
+}
+#stage .strip {
+  right: 3cqw;
+  top: 19cqw;
+  width: 48cqw;
+  padding: 3cqw 3cqw 0;
+}
+#stage .strip canvas {
+  margin-bottom: 2cqw;
+}
+#stage .strip p {
+  font-size: 6.4cqw;
+  padding: 3cqw 0 5cqw;
+}
+
+@media (max-width: 760px) {
+  .hero.diary {
+    padding: 14px 12px 20px;
+  }
+  .book {
+    display: block;
+    min-height: 0;
+    padding-left: 26px;
+    border-radius: 16px;
+  }
+  .book:before {
+    left: 14px;
+    top: 16px;
+    bottom: 16px;
+  }
+  .diary .l {
+    padding: 22px 18px 6px 14px;
+  }
+  .diary h1 {
+    font-size: 4rem;
+    margin: 26px 0 0;
+  }
+  .diary .lead {
+    margin: 18px 0;
+    font-size: 1.32rem;
+  }
+  .diary .cta {
+    align-self: stretch;
+    text-align: center;
+  }
+  .diary .pick {
+    order: 0;
+    margin: 8px 0 0;
+    font-size: 1.22rem;
+  }
+  .diary .r {
+    height: 520px;
+    margin-top: 22px;
+  }
+  .p {
+    width: min(168px, 47%);
+    padding: 8px 8px 3px;
+  }
+  .p .cap {
+    font-size: 1.1rem;
+    padding: 6px 0 5px;
+  }
+  .tape {
+    top: -11px;
+  }
+  .p0 {
+    left: 2px;
+    top: 14px;
+  }
+  .p1 {
+    right: 4px;
+    top: 42px;
+  }
+  .p2 {
+    left: 0;
+    top: 232px;
+  }
+  .p3 {
+    right: 6px;
+    top: 262px;
+  }
+  .p.up {
+    scale: 1.5;
+  }
+  .p0.up,
+  .p2.up {
+    translate: 36px 0;
+  }
+  .p1.up,
+  .p3.up {
+    translate: -36px 0;
+  }
+  .p {
+    transition:
+      rotate 0.3s,
+      scale 0.3s,
+      translate 0.3s;
+  }
+  .hero.digicam {
+    padding: 18px 18px 20px;
+  }
+  .digicam header {
+    gap: 8px;
+  }
+  .digicam .pick button {
+    padding: 10px 11px;
+    font-size: 0.86rem;
+  }
+  .split {
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+    margin-top: 26px;
+    align-items: stretch;
+  }
+  .cam {
+    padding: 16px 16px 18px;
+    border-radius: 30px;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    rotate: -1.5deg;
+  }
+  .cam:before {
+    right: 44px;
+    width: 70px;
+  }
+  .lcd {
+    border-width: 6px;
+  }
+  .cam .keys {
+    flex-direction: row;
+    padding: 0 4px;
+  }
+  .cam .pad {
+    width: 70px;
+    height: 70px;
+  }
+  .cam .pad i {
+    width: 30px;
+    height: 30px;
+  }
+  .roll {
+    gap: 7px;
+    margin: 22px 0 0;
+  }
+  .roll button {
+    border-width: 3px;
+    border-radius: 9px;
+  }
+  .digicam h1 {
+    font-size: 2.36rem;
+  }
+  .digicam .lead {
+    margin: 12px 0 18px;
+  }
+  .digicam .cta {
+    display: block;
+    text-align: center;
+  }
+  .hero.booth {
+    height: auto;
+    padding: 16px 20px 0;
+  }
+  .booth .logo {
+    font-size: 1.35rem;
+  }
+  .booth .pick {
+    gap: 14px;
+    font-size: 0.94rem;
+  }
+  .txt {
+    position: static;
+    width: auto;
+    margin-top: 26px;
+  }
+  .booth h1 {
+    font-size: 4.05rem;
+  }
+  .booth .lead {
+    margin: 24px 0 18px;
+    font-size: 1.05rem;
+  }
+  .booth .cta {
+    display: block;
+    text-align: center;
+  }
+  .wrap {
+    position: relative;
+    height: 640px;
+    margin-top: 30px;
+  }
+  .wrap .strip {
+    width: 186px;
+    padding: 11px 11px 0;
+  }
+  .wrap .strip canvas {
+    margin-bottom: 8px;
+  }
+  .wrap .strip span {
+    font-size: 1.4rem;
+    padding: 8px 0 16px;
+  }
+  .wrap .k {
+    right: auto;
+    left: -6px;
+    top: 0;
+  }
+  .wrap .w {
+    right: -8px;
+    top: 34px;
+  }
+  #maker {
+    padding: 24px 12px 20px;
+  }
+  .sheet {
+    padding: 30px 20px 28px;
+  }
+  h2 {
+    font-size: 2.6rem;
+    margin-bottom: 20px;
+  }
+  html[data-look="digicam"] h2 {
+    font-size: 1.6rem;
+  }
+  .night {
+    gap: 0 10px;
+  }
+  #maker input,
+  #maker select {
+    padding-inline: 11px;
+  }
+  #maker .cta {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  * {
+    transition: none !important;
+  }
+}
+
+canvas {
+  aspect-ratio: 4/3;
+}
+html[data-look="diary"] canvas {
+  aspect-ratio: 6/5;
+}
