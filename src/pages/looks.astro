@@ -25,7 +25,7 @@ const doubts = [
 ---
 
 <!doctype html>
-<html lang="id" data-who="pasangan">
+<html lang="id" data-who="pasangan" data-flow="session">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -59,10 +59,15 @@ const doubts = [
         <p class="lead ibu">
           Langit di malam Ibu lahir sama malam Ibu jadi Ibu, difoto satu-satu terus jadi satu video buat Ibu.
         </p>
-        <a class="cta" href="#coba">
+        <a class="cta page-only" href="#coba">
           Coba gratis
         </a>
-        <p class="under">Kalo suka baru bayar, {price}.</p>
+        <button type="button" class="cta session-only" data-start>
+          Mulai sesi foto
+        </button>
+        <p class="under">
+          <span class="session-only">Gratis. </span>Kalo suka baru bayar, {price}.
+        </p>
       </div>
       <div class="wrap">
         <button type="button" class="strip k front">
@@ -117,7 +122,7 @@ const doubts = [
       </div>
     </section>
 
-    <section class="try" id="coba">
+    <section class="try page-only" id="coba">
       <div class="in">
         <figure class="big">
           <div class="photo">
@@ -174,7 +179,7 @@ const doubts = [
       </div>
     </section>
 
-    <section class="order" id="pesen">
+    <section class="order page-only" id="pesen">
       <div class="in">
         <div class="proof" id="proof"></div>
         <form id="buy">
@@ -200,13 +205,164 @@ const doubts = [
           <p class="said" id="said" role="status"></p>
         </form>
       </div>
-      <footer>
-        <span>Sky Rewind</span>
-        <nav>
-          <a href="/privasi">Privasi</a> <a href="/syarat">Syarat</a>
-        </nav>
-      </footer>
     </section>
+
+    <section class="last session-only">
+      <h2 class="pasangan">Giliran langit kalian</h2>
+      <h2 class="ibu">Giliran langit Ibu</h2>
+      <button type="button" class="cta" data-start>
+        Mulai sesi foto
+      </button>
+      <p class="under">Gratis. Kalo suka baru bayar, {price}.</p>
+    </section>
+    <footer>
+      <span>Sky Rewind</span>
+      <nav>
+        <a href="/privasi">Privasi</a> <a href="/syarat">Syarat</a>
+      </nav>
+    </footer>
+
+    <div id="session" role="dialog" aria-label="Sesi foto" hidden>
+      <div class="top">
+        <button type="button" id="back" aria-label="Kembali">
+          ‹
+        </button>
+        <div class="bar">
+          <i id="bar"></i>
+        </div>
+        <button type="button" id="leave" aria-label="Tutup">
+          ×
+        </button>
+      </div>
+
+      <section data-step="who" hidden>
+        <h2 tabindex="-1">Fotonya buat siapa?</h2>
+        <div class="two" id="whom"></div>
+      </section>
+
+      <section data-step="which" hidden>
+        <h2 tabindex="-1" id="which-title"></h2>
+        <div class="cards" id="which"></div>
+      </section>
+
+      <section data-step="when" hidden>
+        <form id="when">
+          <h2 tabindex="-1">Kapan sama di mana?</h2>
+          <p class="which" id="when-which"></p>
+          <label>
+            Tanggal <input id="s-date" type="date" min={`${LIMITS.firstYear}-01-01`} required />
+          </label>
+          <p class="hint">Lupa tanggal pastinya? Kira-kira aja. Beda sehari, langitnya hampir sama.</p>
+          <label>
+            Kota
+            <select id="s-city" required>
+              <option value="">Pilih kota</option>
+              {Object.keys(CITIES).map((city) => (
+                <option>{city}</option>
+              ))}
+            </select>
+          </label>
+          <p class="hint">Kotanya gak ada? Pilih yang paling deket.</p>
+          <button class="cta">Jepret</button>
+        </form>
+      </section>
+
+      <section data-step="shot" hidden>
+        <h2 tabindex="-1" class="quiet">
+          Hasil fotonya
+        </h2>
+        <figure class="big">
+          <div class="photo">
+            <canvas id="s-photo"></canvas>
+            <canvas id="s-ink" class="ink"></canvas>
+            <b id="count" aria-hidden="true"></b>
+            <div class="flash"></div>
+          </div>
+          <figcaption>
+            <b id="s-caption"></b>
+            <span id="s-place"></span>
+          </figcaption>
+        </figure>
+        <div class="choices" id="choices">
+          <button type="button" class="cta" id="enough">
+            Udah, lanjut
+          </button>
+          <button type="button" class="cta light" id="more">
+            Tambah malam lagi
+          </button>
+          <button type="button" class="link" id="redo">
+            Ganti tanggalnya
+          </button>
+        </div>
+      </section>
+
+      <section data-step="names" hidden>
+        <form id="naming">
+          <h2 tabindex="-1">Stripnya atas nama siapa?</h2>
+          <div class="proof" id="s-proof"></div>
+          <label>
+            <span class="pasangan">Nama kalian</span>
+            <span class="ibu">Nama Ibu sama nama kamu</span>
+            <input id="s-names" maxlength={LIMITS.names} autocomplete="off" required />
+          </label>
+          <label>
+            <span class="pasangan">Pesan buat dia</span>
+            <span class="ibu">Pesan buat Ibu</span>
+            <input id="s-message" maxlength={LIMITS.message} autocomplete="off" required />
+          </label>
+          <div class="chips" id="chips"></div>
+          <button class="cta">Liat videonya</button>
+        </form>
+      </section>
+
+      <section data-step="video" hidden>
+        <h2 tabindex="-1" class="quiet">
+          Videonya
+        </h2>
+        <div class="stage" id="s-stage"></div>
+        <div class="after" id="s-after">
+          <button type="button" class="cta" id="s-want">
+            Mau videonya, {price}
+          </button>
+          <button type="button" class="link" id="s-again">
+            Putar lagi
+          </button>
+        </div>
+      </section>
+
+      <section data-step="pay" hidden>
+        <form id="paying">
+          <h2 tabindex="-1">Tinggal bayar {price}</h2>
+          <div class="proof" id="s-final"></div>
+          <ul>
+            <li>
+              <b>Videonya</b> buat WA, Story, sama TikTok
+            </li>
+            <li>
+              <b>Gambar stripnya</b> buat dicetak atau jadi wallpaper
+            </li>
+          </ul>
+          <label>
+            Email kamu, buat bukti bayar <input type="email" autocomplete="off" />
+          </label>
+          <button class="cta">Bayar {price}</button>
+          <p class="safe">
+            Bayar sekali lewat DOKU, videonya langsung bisa disimpen. Kalo gagal dan gak bisa dibenerin, uang kamu balik
+            penuh.
+          </p>
+          <p class="said" id="s-said" role="status"></p>
+        </form>
+      </section>
+    </div>
+
+    <nav id="switch" aria-label="Versi">
+      <button type="button" data-flow="session">
+        1 Sesi foto
+      </button>
+      <button type="button" data-flow="page">
+        2 Halaman panjang
+      </button>
+    </nav>
 
     <div id="player" role="dialog" aria-label="Video kalian" hidden>
       <div class="stage" id="stage"></div>
