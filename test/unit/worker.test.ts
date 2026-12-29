@@ -1,4 +1,5 @@
 // The real Worker on a real D1, inside miniflare. Only DOKU and PostHog are stand-ins.
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
@@ -12,14 +13,9 @@ const { build } = fromWrangler("esbuild");
 const { Miniflare, convertV4MiniflareOptions } = fromWrangler("miniflare");
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
-const night = { moment: "jadian", date: "2025-02-14", time: "20:00", city: "Yogyakarta", glow: "auto" };
-const video = {
-  template: "pasangan",
-  frame: "pink",
-  names: "Rani & Dimas",
-  message: "jauh dikit gak papa",
-  nights: [night],
-};
+const MIGRATIONS = ["../../migrations/0001_orders.sql", "../../migrations/0002_no_personal_data.sql"] as const;
+const expectedRateKey = (email: string) =>
+  createHmac("sha256", SECRET).update(`rate:${email.trim().toLowerCase()}`).digest("hex").slice(0, 32);
 
 type Event = { api_key: string; event: string; distinct_id: string; properties: Record<string, unknown> };
 const events: Event[] = [];
@@ -67,8 +63,10 @@ async function boot(bindings: Record<string, string>, extra: object = {}): Promi
   running.push({ close: () => worker.dispose() });
   const site = (await worker.ready).origin;
   const db = await worker.getD1Database("DB");
-  const schema = readFileSync(path("../../migrations/0001_orders.sql"), "utf8").replace(/--.*$/gm, "");
-  for (const statement of schema.split(";")) if (statement.trim()) await db.prepare(statement).run();
+  for (const file of MIGRATIONS) {
+    const schema = readFileSync(path(file), "utf8").replace(/--.*$/gm, "");
+    for (const statement of schema.split(";")) if (statement.trim()) await db.prepare(statement).run();
+  }
   return { site, db };
 }
 const settings = (base: string) => ({ DOKU_BASE: base, DOKU_CLIENT_ID: ID, DOKU_SECRET: SECRET });
@@ -111,7 +109,7 @@ async function post(site: string, route: string, data: unknown, origin: string |
   return { http: response.status, ...((await response.json()) as Record<string, any>) } as Record<string, any>;
 }
 const order = (extra: Record<string, unknown> = {}, site = shop.site) =>
-  post(site, "/api/order", { video, email: `${fresh("buyer")}@example.com`, source: "", visitor: "", ...extra });
+  post(site, "/api/order", { email: `${fresh("buyer")}@example.com`, source: "", visitor: "", ...extra });
 async function placed(extra: Record<string, unknown> = {}) {
   const reply = await order(extra);
   expect(reply).toMatchObject({ http: 200 });
@@ -145,7 +143,7 @@ function deliver(body: string, { signed = body, target = "/api/doku", clientId =
   return fetch(`${shop.site}/api/doku`, { method: "POST", body, headers }).then((response) => response.status);
 }
 
-test.concurrent("a buyer orders, pays and only then gets the video", async () => {
+test.concurrent("a buyer orders, pays and unlocks status without storing personal data", async () => {
   const visitor = fresh("visitor");
   const reply = await order({ email: "  Happy@Example.COM ", source: "tiktok/tante-1", visitor });
   expect(reply).toMatchObject({ http: 200, code: expect.stringMatching(/^SKY[A-HJ-NP-Z2-9]{12}$/) });
@@ -161,12 +159,25 @@ test.concurrent("a buyer orders, pays and only then gets the video", async () =>
   });
   expect(sent.customer).toEqual({ email: "happy@example.com" });
   expect(sent.additional_info).toEqual({ override_notification_url: `${shop.site}/api/doku` });
-  expect(JSON.stringify(sent)).not.toContain(video.names);
 
   expect(await look(code)).toEqual({ http: 200, status: "pending" });
   expect(await tell(code)).toBe(200);
-  expect(await look(code)).toEqual({ http: 200, status: "paid", video });
-  expect(await row(code)).toMatchObject({ status: "paid", channel: "QRIS_DOKU", email: "happy@example.com" });
+  const paid = await look(code);
+  expect(paid).toEqual({ http: 200, status: "paid" });
+  expect("video" in paid).toBe(false);
+
+  const stored = (await row(code)) as Record<string, unknown>;
+  expect(stored).toMatchObject({
+    status: "paid",
+    channel: "QRIS_DOKU",
+    rate_key: expectedRateKey("happy@example.com"),
+    source: "tiktok/tante-1",
+    visitor,
+  });
+  expect("email" in stored).toBe(false);
+  expect("video" in stored).toBe(false);
+  expect(JSON.stringify(stored).toLowerCase()).not.toContain("happy@example.com");
+
   expect(await sales(visitor)).toEqual([
     {
       api_key: "phc_test",
@@ -178,7 +189,7 @@ test.concurrent("a buyer orders, pays and only then gets the video", async () =>
 });
 
 test.concurrent("the price comes from the server, whatever the page sends", async () => {
-  const code = await placed({ price: 1, amount: 1, video: { ...video, price: 1 } });
+  const code = await placed({ price: 1, amount: 1 });
   expect(await row(code)).toMatchObject({ amount: 67_000 });
   expect(doku.calls.find((call) => call.body?.order?.invoice_number === code)!.body.order.amount).toBe(67_000);
 });
@@ -241,7 +252,7 @@ test.concurrent("polling recovers a payment whose notification was lost", async 
   const code = await placed();
   await fetch(`${doku.url}/pay?i=${code}`);
   const before = events.length;
-  expect(await look(code)).toEqual({ http: 200, status: "paid", video });
+  expect(await look(code)).toEqual({ http: 200, status: "paid" });
   expect(await row(code)).toMatchObject({ status: "paid", channel: "QRIS_DOKU" });
   // With no visitor id, the sale still counts, under a made-up one.
   for (let i = 0; i < 100 && events.length === before; i++) await sleep(20);
@@ -286,16 +297,20 @@ test.concurrent("unknown and malformed codes are unknown", async () => {
     expect(await post(shop.site, "/api/video", body)).toEqual({ http: 404, status: "unknown" });
 });
 
-test.concurrent("a bad email or video makes no order", async () => {
+test.concurrent("a bad email, invalid JSON, or body over 2 KB makes no order", async () => {
+  const isolated = await boot(settings(doku.url));
   const long = `${"a".repeat(109)}@example.com`;
   for (const email of ["", "bukan email", "a@b", "a b@example.com", "<x>@example.com", long, 5, undefined])
-    expect(await order({ email })).toEqual({ http: 400, error: "email" });
-  const lost = { ...video, nights: [{ ...night, city: "Atlantis" }] };
-  for (const bad of [undefined, null, "video", lost, { ...video, names: "" }])
-    expect(await order({ video: bad })).toEqual({ http: 400, error: "video" });
+    expect(await order({ email }, isolated.site)).toEqual({ http: 400, error: "email" });
   for (const body of ["", "null", "{", "[]"])
-    expect(await post(shop.site, "/api/order", body)).toEqual({ http: 400, error: "video" });
-  expect(await order({ email: `${"a".repeat(108)}@example.com` })).toMatchObject({ http: 200 });
+    expect(await post(isolated.site, "/api/order", body)).toEqual({ http: 400, error: "email" });
+  const bigEmail = `${fresh("big")}@example.com`;
+  expect(await order({ email: bigEmail, padding: "x".repeat(2048) }, isolated.site)).toEqual({
+    http: 400,
+    error: "email",
+  });
+  expect(await isolated.db.prepare("SELECT count(*) AS n FROM orders").first()).toEqual({ n: 0 });
+  expect(await order({ email: `${"a".repeat(108)}@example.com` }, isolated.site)).toMatchObject({ http: 200 });
 });
 
 test.concurrent("a doubtful source or visitor is replaced, not trusted", async () => {
@@ -305,17 +320,11 @@ test.concurrent("a doubtful source or visitor is replaced, not trusted", async (
   expect(await row(long)).toMatchObject({ source: "direct", visitor: "" });
 });
 
-test.concurrent("a body over 2 KB is refused", async () => {
-  const email = `${fresh("big")}@example.com`;
-  expect(await order({ email, padding: "x".repeat(2048) })).toEqual({ http: 400, error: "video" });
-  expect(await shop.db.prepare("SELECT code FROM orders WHERE email = ?").bind(email).first()).toBeNull();
-});
-
 test.concurrent("other sites can neither order nor read", async () => {
   const code = await placed();
   for (const origin of ["https://example.com", "null", null])
     for (const route of ["/api/order", "/api/video"])
-      expect(await post(shop.site, route, { video, email: "x@example.com", code }, origin)).toEqual({
+      expect(await post(shop.site, route, { email: "x@example.com", code }, origin)).toEqual({
         http: 403,
         error: "origin",
       });
@@ -326,15 +335,18 @@ test.concurrent("one email holds at most 10 pending orders an hour", async () =>
   const replies = await Promise.all(Array.from({ length: 14 }, () => order({ email })));
   expect(replies.filter((reply) => reply["http"] === 200)).toHaveLength(10);
   expect(replies.filter((reply) => reply["http"] === 429)).toEqual(Array(4).fill({ http: 429, error: "busy" }));
-  expect(await order({ email: email.toUpperCase() })).toMatchObject({ http: 429 });
-  await shop.db.prepare("UPDATE orders SET created_at = created_at - 3601 WHERE email = ?").bind(email).run();
+  expect(await order({ email: email.toUpperCase() })).toEqual({ http: 429, error: "busy" });
+  await shop.db
+    .prepare("UPDATE orders SET created_at = created_at - 3601 WHERE rate_key = ?")
+    .bind(expectedRateKey(email))
+    .run();
   expect(await order({ email })).toMatchObject({ http: 200 });
 });
 
 test.concurrent("a PostHog outage does not touch the order", async () => {
   const code = await placed({ visitor: "posthog-is-down" });
   expect(await tell(code)).toBe(200);
-  expect(await look(code)).toMatchObject({ http: 200, status: "paid" });
+  expect(await look(code)).toEqual({ http: 200, status: "paid" });
 });
 
 test.concurrent("routes, methods and missing pages", async () => {
@@ -381,17 +393,18 @@ test.concurrent("DOKU can be told to send its messages to another address", asyn
   expect(sent.order.callback_url).toBe(`${elsewhere.site}/video?k=${code}`);
 });
 
-test.concurrent("without DOKU's settings the shop is closed, but paid videos still open", async () => {
+test.concurrent("without DOKU's settings the shop is closed, but paid orders still open", async () => {
   const closed = await boot({ DOKU_BASE: doku.url, DOKU_CLIENT_ID: ID });
   const reply = await fetch(`${closed.site}/api/shop`);
   expect(await reply.json()).toMatchObject({ open: false });
   expect(await order({}, closed.site)).toEqual({ http: 503, error: "closed" });
   expect(await notify(closed.site, message("SKYAAAAAAAAAAAA", 67_000))).toBe(401);
   await closed.db
-    .prepare("INSERT INTO orders VALUES ('SKYBBBBBBBBBBBB', 67000, 'a@b.co', ?, 'direct', '', 'paid', NULL, 1, 0, 2)")
-    .bind(JSON.stringify(video))
+    .prepare(
+      "INSERT INTO orders (code, amount, rate_key, source, visitor, status, channel, created_at, checked_at, paid_at) VALUES ('SKYBBBBBBBBBBBB', 67000, '', 'direct', '', 'paid', NULL, 1, 0, 2)",
+    )
     .run();
-  expect(await look("SKYBBBBBBBBBBBB", closed.site)).toEqual({ http: 200, status: "paid", video });
+  expect(await look("SKYBBBBBBBBBBBB", closed.site)).toEqual({ http: 200, status: "paid" });
 });
 
 test.concurrent("a DOKU that is down or talks nonsense gives 502", async () => {
@@ -413,23 +426,19 @@ test.concurrent("a DOKU that is down or talks nonsense gives 502", async () => {
   const email = `${fresh("unlucky")}@example.com`;
   expect(await order({ email }, through.site)).toEqual({ http: 502, error: "doku" });
   // Stored before DOKU was called, so nothing paid can ever be unknown to us.
-  expect(await through.db.prepare("SELECT status FROM orders WHERE email = ?").bind(email).first()).toEqual({
+  expect(
+    await through.db.prepare("SELECT status FROM orders WHERE rate_key = ?").bind(expectedRateKey(email)).first(),
+  ).toEqual({
     status: "pending",
   });
 });
 
-test.concurrent("a reunion that has passed is refused in a new order but still opens in a paid one", async () => {
-  const passed = { ...video, nights: [night, { ...night, moment: "ketemu_lagi", date: "2026-01-02" }] };
-  expect(await order({ video: passed })).toEqual({ http: 400, error: "video" });
-  const code = await placed();
-  await patch(code, `status = 'paid', video = '${JSON.stringify(passed)}'`);
-  expect(await look(code)).toEqual({ http: 200, status: "paid", video: passed });
-});
-
 test.concurrent("the largest honest order fits in the body limit", async () => {
-  const wide = (length: number) => "\u{1F319}".repeat(length);
-  const past = ["lahir_kamu", "lahir_aku", "jadian"].map((moment) => ({ ...night, moment, city: "Bandar Lampung" }));
-  const soon = { ...night, moment: "ketemu_lagi", date: `${new Date().getUTCFullYear() + 1}-06-12` };
-  const big = { ...video, names: wide(16), message: wide(30), nights: [...past, soon] };
-  expect(await order({ video: big, email: `${"a".repeat(108)}@example.com` })).toMatchObject({ http: 200 });
+  expect(
+    await order({
+      email: `${"a".repeat(108)}@example.com`,
+      source: "a".repeat(48),
+      visitor: "v".repeat(64),
+    }),
+  ).toMatchObject({ http: 200 });
 });

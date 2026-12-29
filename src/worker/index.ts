@@ -1,8 +1,8 @@
 // The routes in src/lib/api.ts. Cloudflare serves dist itself, so only paths with no file get here.
 import { SOURCE, videoPath, type OrderReply, type ShopReply, type VideoReply } from "../lib/api";
-import { parseVideo, PRICE } from "../lib/video";
+import { PRICE } from "../lib/video";
 import { checkout, isFromDoku, lookUp, readPayment, type Doku } from "./doku";
-import { claimCheck, createOrder, findOrder, isCode, settle } from "./orders";
+import { claimCheck, createOrder, findOrder, isCode, rateKey, settle } from "./orders";
 
 /** DOKU settings are Worker secrets. When any of them is missing the shop is closed. */
 export type Env = {
@@ -42,7 +42,9 @@ async function readInput(request: Request): Promise<Record<string, unknown> | nu
   }
   try {
     const input: unknown = JSON.parse(text + decoder.decode());
-    return typeof input === "object" && input !== null ? (input as Record<string, unknown>) : null;
+    return typeof input === "object" && input !== null && !Array.isArray(input)
+      ? (input as Record<string, unknown>)
+      : null;
   } catch {
     return null;
   }
@@ -62,16 +64,13 @@ const order: Handler = async (request, env) => {
   const doku = dokuFrom(env);
   if (!doku) return orderReply({ error: "closed" }, 503);
   const input = await readInput(request);
-  const video = parseVideo(input?.["video"], { fresh: true });
-  if (!input || !video) return orderReply({ error: "video" }, 400);
-  const email = typeof input["email"] === "string" ? input["email"].trim().toLowerCase() : "";
-  if (email.length > 120 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email))
+  const email = typeof input?.["email"] === "string" ? input["email"].trim().toLowerCase() : "";
+  if (!input || email.length > 120 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email))
     return orderReply({ error: "email" }, 400);
 
   const code = await createOrder(env.DB, {
     amount: PRICE,
-    email,
-    video,
+    rateKey: await rateKey(doku.secret, email),
     source: matching(input["source"], SOURCE, "direct"),
     visitor: matching(input["visitor"], /^[\w-]{0,64}$/, ""),
   });
@@ -99,7 +98,7 @@ const video: Handler = async (request, env, ctx) => {
   if (!found) return videoReply({ status: "unknown" }, 404);
   // DOKU's notification can be late or lost, so a waiting buyer's poll also asks DOKU.
   const doku = dokuFrom(env);
-  if (doku && (await claimCheck(env.DB, code))) {
+  if (found.status === "pending" && doku && (await claimCheck(env.DB, code))) {
     try {
       const payment = await lookUp(doku, code);
       if (payment) await settle(env, ctx, payment);
@@ -108,10 +107,7 @@ const video: Handler = async (request, env, ctx) => {
     }
     found = (await findOrder(env.DB, code)) ?? found;
   }
-  if (found.status !== "paid") return videoReply({ status: found.status });
-  const stored = parseVideo(JSON.parse(found.video));
-  if (!stored) throw new Error(`${code}: the stored video no longer parses`);
-  return videoReply({ status: "paid", video: stored });
+  return videoReply({ status: found.status });
 };
 
 const notification: Handler = async (request, env, ctx) => {

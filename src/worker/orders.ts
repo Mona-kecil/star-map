@@ -1,6 +1,5 @@
 // An order is pending, paid or refunded. Only a pending order can become paid.
 import type { AnalyticsEvents } from "../lib/api";
-import type { VideoRequest } from "../lib/video";
 import type { Payment } from "./doku";
 import type { Env } from "./index";
 
@@ -10,6 +9,7 @@ const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 letters, none that loo
 const PENDING_PER_HOUR = 10;
 const SECONDS_BETWEEN_CHECKS = 10;
 const CHECK_FOR_SECONDS = 30 * 86_400;
+const encoder = new TextEncoder();
 
 const now = () => Math.floor(Date.now() / 1000);
 /** Also DOKU's invoice number, so it stays within A-Z and 0-9, 30 at most. */
@@ -18,7 +18,16 @@ const newCode = () =>
 export const isCode = (value: unknown): value is string =>
   typeof value === "string" && /^SKY[A-HJ-NP-Z2-9]{12}$/.test(value);
 
-type NewOrder = { amount: number; email: string; video: VideoRequest; source: string; visitor: string };
+/** Opaque per-email rate-limit key: first 16 bytes of HMAC-SHA256(secret, "rate:" + email) as lowercase hex. */
+export async function rateKey(secret: string, email: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
+    "sign",
+  ]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(`rate:${email}`)));
+  return Array.from(mac.subarray(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+type NewOrder = { amount: number; rateKey: string; source: string; visitor: string };
 
 /** Stores a pending order and returns its code, or null when this email already has too many. */
 export async function createOrder(db: D1Database, order: NewOrder): Promise<string | null> {
@@ -27,29 +36,17 @@ export async function createOrder(db: D1Database, order: NewOrder): Promise<stri
   // One statement, so that simultaneous requests cannot all slip under the limit.
   const { meta } = await db
     .prepare(
-      `INSERT INTO orders (code, amount, email, video, source, visitor, created_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
-       WHERE (SELECT count(*) FROM orders WHERE email = ?3 AND status = 'pending' AND created_at > ?7 - 3600) < ?8`,
+      `INSERT INTO orders (code, amount, rate_key, source, visitor, created_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6
+       WHERE (SELECT count(*) FROM orders WHERE rate_key = ?3 AND status = 'pending' AND created_at > ?6 - 3600) < ?7`,
     )
-    .bind(
-      code,
-      order.amount,
-      order.email,
-      JSON.stringify(order.video),
-      order.source,
-      order.visitor,
-      at,
-      PENDING_PER_HOUR,
-    )
+    .bind(code, order.amount, order.rateKey, order.source, order.visitor, at, PENDING_PER_HOUR)
     .run();
   return meta.changes ? code : null;
 }
 
 export const findOrder = (db: D1Database, code: string) =>
-  db.prepare("SELECT status, video FROM orders WHERE code = ?").bind(code).first<{
-    status: OrderStatus;
-    video: string;
-  }>();
+  db.prepare("SELECT status FROM orders WHERE code = ?").bind(code).first<{ status: OrderStatus }>();
 
 /** True for one caller at a time: that caller may ask DOKU about this order now. */
 export async function claimCheck(db: D1Database, code: string): Promise<boolean> {
