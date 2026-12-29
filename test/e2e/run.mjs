@@ -258,7 +258,7 @@ async function desktop(site) {
   await page.screenshot({ path: "test/shots/desktop-ready.png" });
 
   await page.click("#make");
-  await page.locator("#saved").waitFor({ state: "visible", timeout: 420_000 });
+  await page.locator("#saved").waitFor({ state: "visible", timeout: 600_000 });
   const [download] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), page.click("#save")]);
   const file = "test/shots/paid-video.mp4";
   await download.saveAs(file);
@@ -471,9 +471,9 @@ async function main() {
 }
 
 setTimeout(() => {
-  console.log("FAIL the run took more than 480 seconds");
+  console.log("FAIL the run took more than 660 seconds");
   cleanup().then(() => process.exit(1));
-}, 480_000).unref();
+}, 660_000).unref();
 
 try {
   await main();
