@@ -222,8 +222,7 @@ export const defaultTitle = (who: WhoId) => WHO[who].label;
 export const defaultMessage = (who: WhoId) =>
   who === "aku" ? "makasih udah bertahan sejauh ini" : "makasih udah jadi langitku";
 
-export const hasUsableBirth = (born: string, now = new Date()) =>
-  isDate(born) && born < now.toISOString().slice(0, 10);
+export const hasUsableBirth = (born: string, now = new Date()) => isDate(born) && born < now.toISOString().slice(0, 10);
 
 /** Turns a browser draft into the StoryRequest the sky engine renders, or null when birth date is missing/invalid. */
 export function draftToRequest(draft: DraftState, now = new Date()): StoryRequest | null {

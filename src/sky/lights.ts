@@ -32,66 +32,8 @@ export const lightsReady = () => {
   return ready;
 };
 
-// ---------- the night itself ----------
 const VERTEX = `#version 300 es
 in vec2 p; out vec2 q; uniform float over; void main(){ q=p*over; gl_Position=vec4(p,0.,1.); }`;
-
-/** Undoes the map projection for every pixel, turns it back to the star catalogue's frame and looks up NASA's map. */
-const FRAGMENT = `#version 300 es
-precision highp float; in vec2 q; out vec4 o; uniform mat3 turn; uniform sampler2D map; uniform float gain;
-void main(){
-  float s=dot(q,q); vec3 h=vec3(2.*q.y,2.*q.x,1.-s)/(1.+s);
-  vec3 e=h*turn;
-  vec2 uv=vec2(.5-atan(e.y,e.x)/6.2831853,.5-asin(clamp(e.z,-1.,1.))/3.1415927);
-  vec3 m=textureLod(map,uv,0.).rgb;
-  float l=dot(m,vec3(.3,.5,.2));
-  float glow=smoothstep(.12,.88,l);
-  vec3 band=mix(vec3(.14,.38,.61),mix(vec3(.69,.50,.61),vec3(1.,.86,.66),smoothstep(.55,.9,l)),smoothstep(.3,.68,l));
-  vec3 night=mix(vec3(.010,.029,.077),vec3(.034,.131,.217),pow(s,1.6));
-  vec3 c=night+gain*band*(glow*.16+glow*glow*.50);
-  float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
-  o=vec4(c+(n-.5)/180.,1.);
-}`;
-
-/** `over` draws that much past the horizon, for a window that is looked into from the side. */
-export function createNight(size: number, over = 1) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: true })!;
-  const program = gl.createProgram()!;
-  for (const [kind, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
-  ] as const) {
-    const shader = gl.createShader(kind)!;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-      throw new Error(gl.getShaderInfoLog(shader) ?? "shader error");
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  gl.useProgram(program);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const p = gl.getAttribLocation(program, "p");
-  gl.enableVertexAttribArray(p);
-  gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, milky);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.uniform1f(gl.getUniformLocation(program, "over"), over);
-  const turn = gl.getUniformLocation(program, "turn");
-  const gain = gl.getUniformLocation(program, "gain");
-  return (horizontal: (v: Vec3) => Vec3, strength: number) => {
-    gl.uniformMatrix3fv(turn, false, [...horizontal([1, 0, 0]), ...horizontal([0, 1, 0]), ...horizontal([0, 0, 1])]);
-    gl.uniform1f(gain, strength);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    return canvas;
-  };
-}
 
 // ---------- starlight ----------
 const clamp255 = (v: number) => Math.max(0, Math.min(255, v));

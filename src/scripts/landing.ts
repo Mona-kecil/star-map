@@ -114,7 +114,7 @@ function syncShop() {
     return;
   }
   if (shop.open) {
-    checkout.hidden = false;
+    checkout.hidden = Boolean(paidCode);
     privateMode.hidden = true;
     testNote.hidden = !shop.test;
     buy.disabled = paying;

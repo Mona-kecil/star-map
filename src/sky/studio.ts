@@ -89,6 +89,7 @@ export async function open(canvas: HTMLCanvasElement, request: StoryRequest) {
       const sound = audio.add(music);
       sound.catch(() => {});
       try {
+        let lastYield = performance.now();
         for (let i = 0; i < n; i++) {
           if (signal.aborted) {
             await output.cancel();
@@ -97,8 +98,10 @@ export async function open(canvas: HTMLCanvasElement, request: StoryRequest) {
           sky.frame(i / FPS);
           c.drawImage(canvas, 0, 0, 720, 1280);
           await video.add(i / FPS, 1 / FPS);
-          if (i % 10 === 0) {
+          const now = performance.now();
+          if (i === 0 || now - lastYield >= 50) {
             progress(i / n);
+            lastYield = now;
             await new Promise((resolve) => setTimeout(resolve));
           }
         }

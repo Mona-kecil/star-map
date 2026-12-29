@@ -299,7 +299,7 @@ export function createOpen(canvas: HTMLCanvasElement) {
   s.lineCap = s.lineJoin = "round";
   s.textAlign = "center";
   s.textBaseline = "middle";
-  const picture = stage.picture(skyC);
+  const picture = stage.picture(skyC, false);
   const scenery = shore(stage, picture);
 
   const segments = (e: Eyes, horizontal: (v: Vec3) => Vec3, line: Vec3[], gap: number) => {
@@ -656,7 +656,10 @@ export function createOpen(canvas: HTMLCanvasElement) {
       s.fillStyle = WARM;
       s.shadowColor = "rgba(2,5,20,.95)";
       s.shadowBlur = 16;
-      s.fillText(friend.name, x - 118, y - 26);
+      const half = s.measureText(friend.name).width / 2;
+      const preferred = x - 118 - half < OX + 90 ? x + 118 : x - 118;
+      const labelX = Math.max(OX + 90 + half, Math.min(OX + W - 90 - half, preferred));
+      s.fillText(friend.name, labelX, y - 26);
       s.restore();
     }
     stage.update(picture, skyC);
