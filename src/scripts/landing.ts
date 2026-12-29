@@ -1,378 +1,407 @@
-// The landing page: which nights, the photos and video of them, the order form and the trip to DOKU.
-import { type OrderInput, type OrderReply, type ShopReply, SOURCE } from "../lib/api";
+// The memory-builder landing page: prompts, night timeline, on-device preview, and DOKU checkout (or private MP4 mode).
+import { type OrderInput, type OrderReply, type ShopReply, SOURCE, videoPath } from "../lib/api";
 import {
+  blankDraft,
+  CITIES,
   type CityName,
-  CONSTELLATIONS,
-  type FrameId,
+  defaultMessage,
+  defaultTitle,
+  draftToRequest,
+  formatDateId,
+  hasUsableBirth,
+  isCity,
+  isDate,
+  isSure,
+  isWho,
   LIMITS,
-  type MomentId,
-  MOMENTS,
-  type Night,
-  parseVideo,
-  PRICE,
-  type TemplateId,
-  TEMPLATES,
-  type VideoRequest,
+  moonPhaseId,
+  nightDate,
+  type PickNight,
+  type Sure,
+  WHO,
+  type WhoId,
 } from "../lib/video";
-import { context, paintSwatch, printStrip, sticker, type StickerId } from "../sky/booth";
-import { placePhoto } from "../sky/photo";
-import { createSky, fontsReady } from "../sky/sky";
 import { track, visitorId } from "./analytics";
+import { age, type Cue, cues, hasSecretStar, moonSvg, whenLabel } from "./cues";
 import { byId } from "./dom";
+import { clearDraft, clearSavedVideos, loadDraft, loadSavedVideo, saveDraft, saveVideoBlob } from "./storage";
 
-const input = (id: string) => byId<HTMLInputElement>(id);
+const now = new Date();
+const today = now.toISOString().slice(0, 10);
+const params = new URLSearchParams(location.search);
+const untukParam = params.get("untuk");
+const paidCode = params.get("k")?.trim() ?? "";
 
-const top = byId("top");
-const form = byId<HTMLFormElement>("f");
-const rows = byId("rows");
-const names = input("names");
-const message = input("message");
-const email = input("email");
-const buy = byId<HTMLButtonElement>("buy");
-const out = byId("out");
-const preview = byId<HTMLCanvasElement>("sky");
+const fallbackWho: WhoId = isWho(untukParam) ? untukParam : "aku";
+const draft = loadDraft(fallbackWho);
+if (isWho(untukParam) && !draft.born) draft.who = untukParam;
 
-const sky = createSky(preview, { watermark: true });
-const clean = createSky(document.createElement("canvas"));
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let openPickId = "";
+let shop: ShopReply | null = null;
+let paying = false;
 
-/** `example` nights still have our date, not the buyer's. They can be watched but not bought. */
-type Draft = Night & { example: boolean };
+type Studio = Awaited<ReturnType<(typeof import("../sky/studio"))["open"]>>;
+let studio: Studio | null = null;
+let job: AbortController | null = null;
+let busy = false;
+let file: Blob | null = null;
 
-/** Today in the visitor's own calendar, moved by some days, as YYYY-MM-DD. */
-const day = (offset = 0) => {
-  const now = new Date();
-  now.setDate(now.getDate() + offset);
-  return new Date(+now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-};
-const EXAMPLES: Record<MomentId, [date: string, city: CityName]> = {
-  lahir_kamu: ["2003-05-12", "Surabaya"],
-  lahir_aku: ["2002-09-30", "Medan"],
-  ketemu: ["2024-08-17", "Yogyakarta"],
-  rasa: ["2024-11-02", "Yogyakarta"],
-  jadian: ["2025-02-14", "Yogyakarta"],
-  nikah: ["2026-06-20", "Bandung"],
-  favorit: ["2026-05-01", "Jakarta"],
-  lahir_ibu: ["1975-08-20", "Solo"],
-  jadi_ibu: ["2004-11-28", "Jakarta"],
-  ketemu_lagi: [day(50), "Yogyakarta"],
-};
-const example = (moment: MomentId): Draft => {
-  const [date, city] = EXAMPLES[moment];
-  return { moment, date, city, time: "20:00", glow: "auto", example: true };
-};
-/** Each template keeps its own nights, so switching back and forth loses nothing. */
-const drafts: Record<TemplateId, Draft[]> = {
-  pasangan: [example("lahir_kamu"), example("lahir_aku"), example("jadian")],
-  ibu: [example("lahir_ibu"), example("jadi_ibu")],
-};
-const PLACEHOLDERS: Record<TemplateId, { names: string; message: string }> = {
-  pasangan: { names: "Rani & Dimas", message: "jauh dikit gak papa, langitnya masih sama" },
-  ibu: { names: "Ibu & Rani", message: "makasih udah jadi Ibuku" },
+const esc = (s: string) =>
+  s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch] ?? ch);
+
+const setStatus = (text: string) => {
+  byId("status").textContent = text;
 };
 
-/** The frame each gift starts with, until the visitor picks one. */
-const FRAME: Record<TemplateId, FrameId> = { pasangan: "pink", ibu: "biru" };
-let framed: FrameId | null = null;
+const cityOptions = (selected: CityName) =>
+  Object.keys(CITIES)
+    .map((name) => `<option value="${esc(name)}"${name === selected ? " selected" : ""}>${esc(name)}</option>`)
+    .join("");
 
-let template: TemplateId = top.dataset.template === "ibu" ? "ibu" : "pasangan";
+function renderEditor(pick: PickNight) {
+  const seg = (value: Sure, label: string) =>
+    `<button type="button" data-sure="${value}" aria-pressed="${pick.sure === value}">${label}</button>`;
+  const field =
+    pick.sure === "tanggal"
+      ? `<input type="date" data-f="date" aria-label="Tanggal" value="${pick.date}" min="${draft.born}" max="${today}" />`
+      : pick.sure === "bulan"
+        ? `<input type="month" data-f="date" aria-label="Bulan" value="${pick.date.slice(0, 7)}" max="${today.slice(0, 7)}" />`
+        : `<input type="number" data-f="date" aria-label="Tahun" value="${pick.date.slice(0, 4)}" min="${draft.born.slice(0, 4)}" max="${today.slice(0, 4)}" />`;
+  const tip =
+    pick.sure === "tanggal"
+      ? ""
+      : pick.sure === "bulan"
+        ? "Nggak apa-apa. Videonya bakal nunjukin bulan di tiap malam sepanjang bulan itu."
+        : "Nggak apa-apa. Langitnya pakai pertengahan tahun itu, ditulis “sekitar”, dan bulannya nggak kami tebak.";
+  return `<div class="edit" data-id="${esc(pick.id)}">
+    <label>Nama malamnya<input data-f="caption" maxlength="${LIMITS.caption}" value="${esc(pick.caption)}" /></label>
+    <div class="seg" role="group" aria-label="Seberapa ingat">${seg("tanggal", "Inget tanggalnya")}${seg("bulan", "Kira-kira bulannya")}${seg("tahun", "Cuma tahunnya")}</div>
+    <div class="two">${field}<select data-f="city" aria-label="Kota">${cityOptions(pick.city)}</select></div>
+    ${tip ? `<p class="tip">${tip}</p>` : ""}
+    <label>Satu hal kecil yang masih diinget<input data-f="note" maxlength="${LIMITS.note}" value="${esc(pick.note)}" placeholder="${pick.soft ? "boleh dikosongin" : "bau hujan, lagu di radio, siapa di sebelahmu"}" /></label>
+    <div class="row"><button type="button" class="gold" data-act="done">Simpan malam ini</button><button type="button" class="text" data-act="drop">Hapus</button></div>
+  </div>`;
+}
 
-const request = (): VideoRequest => ({
-  template,
-  frame: framed ?? FRAME[template],
-  names: names.value.trim() || names.placeholder,
-  message: message.value.trim() || message.placeholder,
-  nights: drafts[template],
-});
-/** What analytics may know about a request. */
-const about = ({ template, frame, nights }: VideoRequest) => ({
-  template,
-  frame,
-  nights: nights.length,
-  city: nights[0]!.city,
-});
+function stale() {
+  if (busy) return;
+  studio?.stop();
+  studio = null;
+  file = null;
+  byId("stage").hidden = true;
+  byId("saved").hidden = true;
+  setStatus("");
+}
 
-const isAhead = ({ moment }: Night) => moment === "ketemu_lagi";
-const rowOf = (moment: MomentId) => rows.querySelector<HTMLFieldSetElement>(`[data-moment="${moment}"]`);
-const copyOf = (id: string) =>
-  (byId<HTMLTemplateElement>(id).content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
-
-/** Redraws everything that shows the sky. Null while a date is unusable. */
-function sync() {
-  const video = request();
-  const scene = sky.set(video);
-  if (!scene) return null;
-
-  for (const { moment, photo, stamp, up, pick } of scene.stops) {
-    const row = moment && rowOf(moment);
-    if (!row) continue;
-    placePhoto(context(row.querySelector("canvas")!), photo, stamp, [0, 0, 400, 400]);
-    const glow = row.querySelector<HTMLSelectElement>("[name=glow]")!;
-    glow.replaceChildren(...up.map((id) => new Option(CONSTELLATIONS[id], id)), new Option("Gak usah", "none"));
-    glow.value = pick ?? "none";
+function syncReturnLinks(usable: boolean) {
+  const showReturn = Boolean(paidCode && usable);
+  const href = paidCode ? videoPath(encodeURIComponent(paidCode)) : "/";
+  for (const id of ["return-video", "stage-return"] as const) {
+    const link = byId<HTMLAnchorElement>(id);
+    link.href = href;
+    link.hidden = !showReturn;
   }
+}
 
-  // The strips at the top never carry the buyer's names. Those come on the video.
-  const show = (id: string, frame: FrameId) => {
-    const print = printStrip(scene.stops, PLACEHOLDERS[template].names, "Sky Rewind", frame);
-    const canvas = byId<HTMLCanvasElement>(id);
-    canvas.width = print.width;
-    canvas.height = print.height;
-    context(canvas).drawImage(print, 0, 0);
+function syncShop() {
+  const checkout = byId<HTMLFormElement>("checkout");
+  const privateMode = byId("private-mode");
+  const buy = byId<HTMLButtonElement>("buy");
+  const testNote = byId("test-note");
+  if (!shop) {
+    checkout.hidden = true;
+    privateMode.hidden = true;
+    return;
+  }
+  if (shop.open) {
+    checkout.hidden = false;
+    privateMode.hidden = true;
+    testNote.hidden = !shop.test;
+    buy.disabled = paying;
+    buy.textContent = paying ? "Bentar ya..." : `Bayar ${shop.price / 1000}rb`;
+  } else {
+    checkout.hidden = true;
+    privateMode.hidden = false;
+  }
+}
+
+function draw() {
+  saveDraft(draft);
+  stale();
+  const you = WHO[draft.who].pronoun;
+  const ok = hasUsableBirth(draft.born, now);
+  byId("who").innerHTML = (Object.keys(WHO) as WhoId[])
+    .map((w) => `<button type="button" data-who="${w}" aria-pressed="${w === draft.who}">${WHO[w].label}</button>`)
+    .join("");
+  byId("bornlabel").textContent =
+    draft.who === "aku" ? "Kamu lahir kapan?" : `${you === "dia" ? "Dia" : you} lahir kapan?`;
+  syncReturnLinks(ok);
+
+  if (!ok) {
+    byId("birth").innerHTML = `<p class="tip">Isi tanggal lahir dulu, nanti langitnya langsung muncul.</p>`;
+    byId("rest").hidden = true;
+    return;
+  }
+  byId("rest").hidden = false;
+
+  const birth = nightDate(draft.born, draft.city);
+  const phase = moonPhaseId(birth);
+  byId("birth").innerHTML =
+    `${moonSvg(birth, 84)}<div><p class="big">${formatDateId(draft.born, { weekday: "long" })} malam, ${phase.label}</p><p class="sub">Ini bulan di malam ${you} lahir. ${Math.round(phase.fraction * 100)}% wajahnya terang.</p></div>`;
+
+  const allCues = cues(draft, now);
+  const pages = Math.max(1, Math.ceil(allCues.length / 3));
+  const shown = allCues.slice((draft.page % pages) * 3, (draft.page % pages) * 3 + 3);
+  byId("cues").innerHTML =
+    shown
+      .map((c) => {
+        const icon =
+          c.date && c.sure === "tanggal" && c.id !== "anak"
+            ? moonSvg(nightDate(c.date, draft.city, c.hour), 40, c.id.startsWith("e"))
+            : `<span class="dot"></span>`;
+        const meta =
+          c.date && (c.id.startsWith("e") || /^\d/.test(c.id))
+            ? `${c.sure === "bulan" ? formatDateId(c.date, { month: "long", year: "numeric" }) : formatDateId(c.date, { day: "numeric", month: "long", year: "numeric" })} · ${you} umur ${age(draft.born, c.date)}`
+            : "tanggalnya bisa kira-kira";
+        const cta = draft.who === "aku" ? "Aku inget!" : "Ini penting";
+        return `<li><div class="face">${icon}</div><div class="body"><p class="meta">${meta}</p><p class="name">${esc(c.title)}</p><p class="ask">${esc(c.ask)}</p></div><button type="button" class="yes" data-cue="${esc(c.id)}">${cta}</button></li>`;
+      })
+      .join("") || `<li class="none">Semua pancingannya udah kepakai. Tulis malammu sendiri di bawah.</li>`;
+  byId<HTMLButtonElement>("more").hidden = pages < 2;
+
+  const openPick = draft.picks.find((p) => p.id === openPickId);
+  byId("editor").innerHTML = openPick ? renderEditor(openPick) : "";
+
+  const sorted = [...draft.picks].sort((a, b) => a.date.localeCompare(b.date));
+  const row = (d: string, cap: string, sub: string, id: string, city: CityName, exact = true, hour?: string) =>
+    `<li>${exact ? moonSvg(nightDate(d, city, hour), 34, id.startsWith("e")) : `<span class="dot"></span>`}<div><p class="name">${esc(cap)}</p><p class="meta">${sub}</p></div>${id ? `<button type="button" class="text" data-edit="${esc(id)}">Ubah</button>` : ""}</li>`;
+  byId("line").innerHTML =
+    row(
+      draft.born,
+      draft.who === "aku" ? "malam aku lahir" : `malam ${you} lahir`,
+      `${formatDateId(draft.born, { day: "numeric", month: "long", year: "numeric" })}, ${draft.city}`,
+      "",
+      draft.city,
+    ) +
+    sorted
+      .map((p) =>
+        row(
+          p.date,
+          p.caption || "malam tanpa nama",
+          `${whenLabel(p)}, ${p.city}${p.note ? ` · “${esc(p.note)}”` : ""}`,
+          p.id,
+          p.city,
+          p.sure === "tanggal",
+          p.hour,
+        ),
+      )
+      .join("");
+
+  const totalNights = draft.picks.length + 1;
+  byId("count").textContent =
+    totalNights < 3
+      ? `${totalNights} malam. Paling enak ditonton 4 sampai 6.`
+      : totalNights <= 6
+        ? `${totalNights} malam. Pas.`
+        : `${totalNights} malam. Videonya bakal agak panjang.`;
+
+  byId("secret").innerHTML = hasSecretStar(draft, now)
+    ? `<b>Ada rahasianya.</b> Salah satu bintang di videonya nyimpen cerita soal umur ${you}. Tonton sampai habis ya.`
+    : "";
+
+  byId<HTMLInputElement>("title").placeholder = defaultTitle(draft.who);
+  byId<HTMLInputElement>("message").placeholder = defaultMessage(draft.who);
+  byId<HTMLButtonElement>("hard").hidden = draft.picks.some((p) => p.soft);
+}
+
+function startPick(cue: Partial<Cue> & { id: string }) {
+  const defaultDate = cue.date && cue.date < today ? cue.date : `${today.slice(0, 4)}-01-01`;
+  const pick: PickNight = {
+    id: cue.id,
+    caption: cue.caption ?? "",
+    sure: cue.sure ?? "tanggal",
+    date: defaultDate < draft.born ? draft.born : defaultDate,
+    city: draft.city,
+    note: "",
+    ...(cue.hour ? { hour: cue.hour } : {}),
+    ...(cue.soft ? { soft: true } : {}),
   };
-  show("strip-front", video.frame);
-  show("strip-back", video.frame === "putih" ? "pink" : "putih");
-  byId("seconds").textContent = String(Math.round(scene.duration));
-
-  clean.set(video);
-  clean.still();
-  const thumb = byId<HTMLCanvasElement>("thumb");
-  context(thumb).drawImage(clean.canvas, 0, 0, thumb.width, thumb.height);
-
-  // The newest night that has happened is the one the page talks about.
-  const stop = scene.stops.findLast(({ moment }) => moment && moment !== "ketemu_lagi")!;
-  const zoom = byId<HTMLCanvasElement>("zoom");
-  placePhoto(context(zoom), stop.photo, stop.stamp, [0, 0, zoom.width, zoom.height]);
-  byId("zoom-caption").textContent = `${stop.caption}, ${stop.pick ? CONSTELLATIONS[stop.pick] : stop.date}`;
-  const city = video.nights.find(({ moment }) => moment === stop.moment)!.city.toLowerCase();
-  byId("said").textContent = `${template === "ibu" ? "Bu, " : ""}ini langit ${city} di ${stop.caption}`;
-  return { video, scene };
+  draft.picks.push(pick);
+  openPickId = cue.id;
+  draw();
+  byId("editor").querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  byId("editor").scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
-function buildRow(night: Draft) {
-  const row = copyOf("row");
-  row.dataset.moment = night.moment;
-  row.querySelector("legend")!.textContent = MOMENTS[night.moment];
-  const field = <T extends HTMLInputElement | HTMLSelectElement>(name: string) =>
-    row.querySelector<T>(`[name=${name}]`)!;
-  const date = field<HTMLInputElement>("date");
-  date.min = isAhead(night) ? day(1) : `${LIMITS.firstYear}-01-01`;
-  date.max = isAhead(night) ? day(LIMITS.yearsAhead * 365) : day();
-  date.value = night.date;
-  field("city").value = night.city;
-  field("time").value = night.time;
+// ---- preview, checkout, and private-mode encoding ----
 
-  const note = row.querySelector<HTMLElement>("[data-example]")!;
-  note.hidden = !night.example;
-  row.addEventListener("input", ({ target }) => {
-    const { name, value } = target as HTMLInputElement;
-    if (name === "date") {
-      night.date = value;
-      night.example = false;
-      note.hidden = true;
-    } else if (name === "city") night.city = value as CityName;
-    else if (name === "time") night.time = value || "20:00";
-    else if (name === "glow") night.glow = value as Night["glow"];
-  });
-
-  const remove = row.querySelector<HTMLButtonElement>("[data-remove]")!;
-  remove.setAttribute("aria-label", `Hapus ${MOMENTS[night.moment]}`);
-  // The video needs at least one night that has happened.
-  remove.hidden = !isAhead(night) && drafts[template].filter((other) => !isAhead(other)).length === 1;
-  remove.addEventListener("click", () => {
-    drafts[template] = drafts[template].filter((other) => other !== night);
-    showNights();
-    redraw();
-  });
-  return row;
+async function see() {
+  if (busy) return;
+  const req = draftToRequest(draft, now);
+  if (!req) return;
+  busy = true;
+  const seeBtn = byId<HTMLButtonElement>("see");
+  seeBtn.disabled = true;
+  setStatus("Nyalain bintangnya dulu...");
+  try {
+    studio ??= await (await import("../sky/studio")).open(byId<HTMLCanvasElement>("sky"), req);
+    byId("stage").hidden = false;
+    syncShop();
+    byId("stage").scrollIntoView({ block: "center", behavior: "smooth" });
+    setStatus("");
+    track("sky_played", { who: draft.who, nights: req.nights.length, city: draft.city });
+    studio.play(() => setStatus(shop?.open === false ? "Udah selesai. Mau disimpan?" : "Udah selesai."));
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Langitnya gagal dibuka. Coba lagi.");
+  } finally {
+    busy = false;
+    seeBtn.disabled = false;
+  }
 }
 
-/** Rebuilds the list after a night was added or removed, or the template changed. */
-function showNights() {
-  const nights = drafts[template];
-  const offered: readonly MomentId[] = TEMPLATES[template].moments;
-  nights.sort((a, b) => offered.indexOf(a.moment) - offered.indexOf(b.moment));
-  rows.replaceChildren(...nights.map(buildRow));
-
-  const full = nights.filter((night) => !isAhead(night)).length >= LIMITS.nights;
-  const free = offered.filter((id) => !nights.some(({ moment }) => moment === id));
-  byId("full").hidden = !full;
-  byId("add").replaceChildren(
-    ...free.map((moment) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.dataset.add = moment;
-      button.disabled = full && moment !== "ketemu_lagi";
-      button.textContent = `+ ${MOMENTS[moment]}`;
-      button.addEventListener("click", () => {
-        nights.push(example(moment));
-        showNights();
-        redraw();
-        rowOf(moment)?.querySelector<HTMLInputElement>("[name=date]")?.focus();
-      });
-      return button;
-    }),
-  );
+function replay() {
+  if (busy || !studio) return;
+  setStatus("");
+  studio.play(() => setStatus(shop?.open === false ? "Udah selesai. Mau disimpan?" : "Udah selesai."));
 }
 
-function redraw() {
-  if (sync()) sky.still();
+const movie = () => new File([file!], "sky-rewind.mp4", { type: "video/mp4" });
+
+function showSaved(words: string) {
+  setStatus(words);
+  byId("saved").hidden = false;
+  byId<HTMLButtonElement>("share").hidden = !navigator.canShare?.({ files: [movie()] });
 }
 
-const choices = [...byId("template").querySelectorAll("button")];
-function useTemplate(next: TemplateId) {
-  template = next;
-  top.dataset.template = next;
-  for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === next));
-  names.placeholder = PLACEHOLDERS[next].names;
-  message.placeholder = PLACEHOLDERS[next].message;
-  form.querySelector<HTMLInputElement>(`[name=frame][value=${framed ?? FRAME[next]}]`)!.checked = true;
-  out.textContent = "";
-  showNights();
+async function makeVideo() {
+  if (busy || !studio) return;
+  busy = true;
+  job = new AbortController();
+  const bar = byId<HTMLProgressElement>("bar");
+  const makeBtn = byId<HTMLButtonElement>("make");
+  const cancelBtn = byId<HTMLButtonElement>("cancel");
+  makeBtn.disabled = true;
+  bar.value = 0;
+  bar.hidden = false;
+  cancelBtn.hidden = false;
+  setStatus("Videonya lagi dibikin di HP kamu. Jangan tutup halaman ini dulu.");
+  try {
+    file = await studio.save((p) => {
+      bar.value = p;
+    }, job.signal);
+    if (file) {
+      await saveVideoBlob(file, "last");
+      showSaved(`Jadi! ${(file.size / 1e6).toFixed(0)} MB. Simpan sekarang ya, kami nggak punya salinannya.`);
+    } else {
+      setStatus("Dibatalin.");
+    }
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Videonya gagal dibikin. Coba lagi.");
+  } finally {
+    busy = false;
+    makeBtn.disabled = false;
+    bar.hidden = true;
+    cancelBtn.hidden = true;
+  }
 }
-for (const choice of choices)
-  choice.addEventListener("click", () => {
-    useTemplate(choice.value as TemplateId);
-    redraw();
-  });
 
-function play() {
-  const drawn = sync();
-  if (!drawn) return;
-  if (calm) sky.still();
-  else sky.play();
-  return drawn.video;
-}
-function playAsked() {
-  const video = play();
-  if (video) track("sky_played", about(video));
+function downloadVideo() {
+  if (!file) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = "sky-rewind.mp4";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  track("video_saved", { way: "download" });
 }
 
-let debounce: ReturnType<typeof setTimeout> | undefined;
-form.addEventListener("input", (event) => {
-  out.textContent = "";
-  // The email is not on the video, so typing it leaves the preview playing.
-  if (event.target === email) return;
-  const { name, value } = event.target as HTMLInputElement;
-  if (name === "frame") framed = value as FrameId;
-  clearTimeout(debounce);
-  debounce = setTimeout(redraw, 180);
-});
+async function shareVideo() {
+  if (!file) return;
+  try {
+    await navigator.share({ files: [movie()] });
+    track("video_saved", { way: "share" });
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") return;
+    downloadVideo();
+  }
+}
 
-/** The first night whose date is empty or out of range. */
-const wrongDate = () =>
-  [...rows.querySelectorAll<HTMLInputElement>("[name=date]")].find((date) => !date.reportValidity());
+async function forget() {
+  if (!confirm("Hapus semua malam dan video dari browser ini? Ini nggak bisa dibalikin.")) return;
+  job?.abort();
+  studio?.stop();
+  clearDraft();
+  await clearSavedVideos();
+  Object.assign(draft, blankDraft());
+  location.reload();
+}
 
-// The preview plays by itself once, when the visitor first gets to it.
-const arrival = new IntersectionObserver(
-  ([entry]) => {
-    if (!entry?.isIntersecting) return;
-    arrival.disconnect();
-    play();
-  },
-  { threshold: 0.4 },
-);
-byId("go").addEventListener("click", () => {
-  if (wrongDate()) return;
-  arrival.disconnect();
-  byId("pesen").scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
-  playAsked();
-});
-byId("again").addEventListener("click", playAsked);
-
-for (const swatch of document.querySelectorAll<HTMLCanvasElement>("[data-frame]"))
-  paintSwatch(swatch, swatch.dataset.frame as FrameId);
-for (const canvas of document.querySelectorAll<HTMLCanvasElement>("[data-sticker]"))
-  sticker(context(canvas), canvas.dataset.sticker as StickerId, 88, 86, 146, -0.15);
-
-useTemplate(template);
-redraw();
-fontsReady().then(() => {
-  redraw();
-  arrival.observe(preview);
-});
-
-/** Where this visit came from. The first answer is kept for the whole tab session. */
-function visitSource() {
-  const params = new URLSearchParams(location.search);
-  const fresh = [params.get("utm_source"), params.get("utm_content")]
-    .filter(Boolean)
-    .join("/")
-    .toLowerCase()
-    .replace(/[^a-z0-9/_-]/g, "")
-    .slice(0, 48);
+/** Where this visit came from. Kept for the tab session. */
+function visitSource(): string {
+  const raw = params.get("src")?.trim().toLowerCase() ?? "";
+  const cleaned = raw.replace(/[^a-z0-9/_-]/g, "").slice(0, 48);
+  let fresh = cleaned && SOURCE.test(cleaned) ? cleaned : "";
+  if (!fresh && document.referrer) {
+    try {
+      const ref = new URL(document.referrer);
+      if (ref.origin !== location.origin) {
+        const host = ref.hostname
+          .replace(/^www\./, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9/_-]/g, "")
+          .slice(0, 48);
+        if (host && SOURCE.test(host)) fresh = host;
+      }
+    } catch {
+      // Ignore malformed referrer.
+    }
+  }
   try {
     const kept = sessionStorage.getItem("source");
     if (kept && SOURCE.test(kept)) return kept;
     if (fresh) sessionStorage.setItem("source", fresh);
   } catch {
-    // Private windows can refuse storage. This visit's own address still counts.
+    // Private windows can refuse storage.
   }
   return fresh || "direct";
 }
 const source = visitSource();
 
-const label = buy.textContent;
-/** Null until /api/shop has answered. */
-let open: boolean | null = null;
-function showBuy() {
-  buy.disabled = open !== true;
-  buy.textContent = open === false ? "Sebentar lagi dibuka" : label;
-}
-fetch("/api/shop")
-  .then(async (response) => {
-    if (!response.ok) throw new Error(String(response.status));
-    const shop = (await response.json()) as ShopReply;
-    open = shop.open;
-    byId("test-note").hidden = !shop.test;
-  })
-  // Unknown is not closed. The order route still says no when the shop is shut.
-  .catch(() => (open = true))
-  .finally(showBuy);
-addEventListener("pageshow", (event) => {
-  if (event.persisted) showBuy();
-});
-
 type Failure = Extract<OrderReply, { error: string }>["error"] | "network";
 const FAILURES: Record<Failure, string> = {
-  video: "Ada isian yang belum pas. Cek lagi tanggal, nama, sama pesannya ya.",
   email: "Emailnya dicek lagi ya, kayaknya ada yang salah.",
   busy: "Lagi rame banget nih. Tunggu sebentar terus coba lagi ya.",
-  doku: "Halaman bayar DOKU lagi gak bisa dibuka. Coba lagi bentar ya.",
+  doku: "Halaman bayar DOKU lagi nggak bisa dibuka. Coba lagi bentar ya.",
   closed: "Pembayarannya lagi ditutup dulu. Coba lagi nanti ya.",
-  network: "Gak bisa nyambung ke server. Cek internet kamu terus coba lagi ya.",
+  network: "Nggak bisa nyambung ke server. Cek internet kamu terus coba lagi ya.",
 };
 
-function complain(text: string, field: HTMLElement) {
-  out.textContent = text;
-  field.focus();
-}
-
-form.addEventListener("submit", async (event) => {
+byId<HTMLFormElement>("checkout").addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (buy.disabled || wrongDate()) return;
-  const untouched = drafts[template].find((night) => night.example);
-  if (untouched)
-    return complain(
-      `Tanggal buat ${MOMENTS[untouched.moment]} masih contoh, ganti dulu ya.`,
-      rowOf(untouched.moment)!.querySelector<HTMLInputElement>("[name=date]")!,
-    );
-  if (!names.value.trim()) return complain("Namanya diisi dulu ya, biar muncul di videonya.", names);
-  if (!email.value) return complain("Email kamu diisi dulu ya, buat bukti bayarnya.", email);
-  if (!email.validity.valid) return complain(FAILURES.email, email);
-  clearTimeout(debounce);
-  const drawn = sync();
-  // Send the constellations on screen, so the paid video is the one that was previewed.
-  const video =
-    drawn &&
-    parseVideo(
-      {
-        ...drawn.video,
-        nights: drawn.video.nights.map((night) => ({
-          ...night,
-          glow: drawn.scene.stops.find(({ moment }) => moment === night.moment)?.pick ?? "none",
-        })),
-      },
-      { fresh: true },
-    );
-  if (!video) return complain(FAILURES.video, buy);
-  sky.still();
+  if (!shop?.open || paying) return;
+  const emailField = byId<HTMLInputElement>("email");
+  const email = emailField.value.trim();
+  if (!email) {
+    setStatus("Email kamu diisi dulu ya, buat bukti bayarnya.");
+    emailField.focus();
+    return;
+  }
+  if (!emailField.validity.valid) {
+    setStatus(FAILURES.email);
+    emailField.focus();
+    return;
+  }
+  const req = draftToRequest(draft, now);
+  if (!req) return;
+  saveDraft(draft);
+  studio?.stop();
 
-  out.textContent = "";
-  buy.disabled = true;
-  buy.textContent = "Bentar ya...";
-  track("order_started", { ...about(video), price: PRICE });
-  const order: OrderInput = { video, email: email.value, source, visitor: visitorId() };
+  paying = true;
+  setStatus("");
+  syncShop();
+  track("order_started", { who: draft.who, nights: req.nights.length, city: draft.city, price: shop.price });
+
+  const order: OrderInput = { email, source, visitor: visitorId() };
   let failure: Failure = "network";
   try {
     const response = await fetch("/api/order", {
@@ -381,13 +410,157 @@ form.addEventListener("submit", async (event) => {
       body: JSON.stringify(order),
     });
     const reply = (await response.json()) as OrderReply;
-    if ("url" in reply) return location.assign(reply.url);
+    if ("url" in reply) {
+      location.assign(reply.url);
+      return;
+    }
     if (Object.hasOwn(FAILURES, reply.error)) failure = reply.error;
   } catch {
-    // No connection, or an answer that is not JSON.
+    // Network failure or non-JSON response.
   }
+  paying = false;
   track("order_failed", { reason: failure });
-  if (failure === "closed") open = false;
-  showBuy();
-  out.textContent = FAILURES[failure];
+  if (failure === "closed" && shop) shop = { ...shop, open: false };
+  syncShop();
+  setStatus(FAILURES[failure]);
 });
+
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest<HTMLElement>("button");
+  if (!button) return;
+  const data = button.dataset;
+  const activePick = draft.picks.find((x) => x.id === openPickId);
+  if (data["who"] && isWho(data["who"])) {
+    draft.who = data["who"];
+    draft.page = 0;
+    draw();
+  } else if (data["cue"]) {
+    const found = cues(draft, now).find((c) => c.id === data["cue"]);
+    if (found) startPick(found);
+  } else if (data["sure"] && activePick && isSure(data["sure"])) {
+    activePick.sure = data["sure"];
+    draw();
+  } else if (data["edit"]) {
+    openPickId = data["edit"];
+    draw();
+    byId("editor").scrollIntoView({ block: "center", behavior: "smooth" });
+  } else if (data["act"] === "done") {
+    openPickId = "";
+    draw();
+  } else if (data["act"] === "drop") {
+    draft.picks = draft.picks.filter((x) => x.id !== openPickId);
+    openPickId = "";
+    draw();
+  } else if (button.id === "see") {
+    void see();
+  } else if (button.id === "again") {
+    replay();
+  } else if (button.id === "make") {
+    void makeVideo();
+  } else if (button.id === "cancel") {
+    job?.abort();
+  } else if (button.id === "save") {
+    downloadVideo();
+  } else if (button.id === "share") {
+    void shareVideo();
+  } else if (button.id === "forget") {
+    void forget();
+  } else if (button.id === "more") {
+    draft.page++;
+    draw();
+  } else if (button.id === "own") {
+    startPick({ id: `own${Date.now()}`, caption: "" });
+  } else if (button.id === "hard") {
+    startPick({ id: "hard", caption: "malam yang berat", sure: "bulan", soft: true });
+  }
+});
+
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+  if (target.id === "born") {
+    draft.born = target.value;
+    draft.page = 0;
+    draw();
+    return;
+  }
+  if (target.id === "city" && isCity(target.value)) {
+    draft.city = target.value;
+    draw();
+    return;
+  }
+  const activePick = draft.picks.find((x) => x.id === openPickId);
+  const field = target.dataset["f"];
+  if (!activePick || !field || (!target.value && field === "date")) return;
+  if (field === "date") {
+    const nextDate =
+      activePick.sure === "tanggal"
+        ? target.value
+        : activePick.sure === "bulan"
+          ? `${target.value}-15`
+          : `${target.value.padStart(4, "0")}-07-01`;
+    if (isDate(nextDate)) {
+      activePick.date = nextDate;
+      draw();
+    }
+  } else if (field === "city" && isCity(target.value)) {
+    activePick.city = target.value;
+    draw();
+  }
+});
+
+document.addEventListener("input", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement)) return;
+  const activePick = draft.picks.find((x) => x.id === openPickId);
+  const field = target.dataset["f"];
+  if (activePick && (field === "caption" || field === "note")) {
+    activePick[field] = target.value;
+    saveDraft(draft);
+    stale();
+  }
+  if (target.id === "title" || target.id === "message") {
+    draft[target.id] = target.value;
+    saveDraft(draft);
+    stale();
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && !busy) studio?.stop();
+});
+
+addEventListener("pageshow", (event) => {
+  if (event.persisted) {
+    paying = false;
+    syncShop();
+  }
+});
+
+// Load shop state (fail closed when unavailable).
+void fetch("/api/shop")
+  .then(async (response) => {
+    if (!response.ok) return;
+    const reply = (await response.json()) as ShopReply;
+    if (typeof reply.open !== "boolean" || typeof reply.test !== "boolean" || typeof reply.price !== "number") return;
+    shop = reply;
+    syncShop();
+    if (!shop.open) {
+      const saved = await loadSavedVideo("last");
+      if (saved && !file) {
+        file = saved;
+        showSaved("Video terakhirmu masih ada di browser ini.");
+      }
+    }
+  })
+  .catch(() => {
+    // Fail closed: keep checkout and make hidden.
+  });
+
+byId<HTMLInputElement>("title").value = draft.title;
+byId<HTMLInputElement>("message").value = draft.message;
+byId<HTMLSelectElement>("city").value = draft.city;
+byId<HTMLInputElement>("born").value = draft.born;
+byId<HTMLInputElement>("born").max = today;
+draw();

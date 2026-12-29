@@ -1,12 +1,12 @@
 // Where things are in the sky for one place and moment. No DOM, so it runs in tests.
 import { Body, Equator, MakeTime, Observer, RotateVector, Rotation_EQJ_HOR, Vector } from "astronomy-engine";
 import data from "../data/sky.json";
-import { CITIES, CONSTELLATIONS, type ConstellationId, type Night } from "../lib/video";
+import { CITIES, CONSTELLATIONS, type ConstellationId, type StoryNight } from "../lib/video";
 
 /** A unit vector. J2000 equatorial going in, horizontal (north, west, zenith) coming out. */
 export type Vec3 = readonly [number, number, number];
 /** The parts of a night that decide what the sky looks like. */
-export type Moment = Pick<Night, "date" | "time" | "city">;
+export type Moment = Pick<StoryNight, "date" | "time" | "city">;
 export type Target = "Sun" | "Moon" | "Mercury" | "Venus" | "Mars" | "Jupiter" | "Saturn" | { ra: number; dec: number };
 
 const RAD = Math.PI / 180;
@@ -25,6 +25,7 @@ const { stars, constellations } = data as unknown as Data;
 export const STARS = stars.map(([ra, dec, mag, bv]) => ({
   at: unit(ra, dec),
   mag,
+  bv,
   radius: Math.max(0.9, 7.4 * Math.pow(10, -0.115 * (mag + 1.4))),
   alpha: Math.min(1, Math.max(0.35, 1.15 - mag * 0.13)),
   color: bv < 0 ? "#cfdcff" : bv < 0.5 ? "#f5f7ff" : bv < 1 ? "#fff1dc" : "#ffd2a8",

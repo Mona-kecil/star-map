@@ -14,10 +14,11 @@ const { title, description, noindex = false } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#8d0a26" />
+    <meta name="theme-color" content="#070b24" />
+    <link rel="icon" href="/favicon.svg" />
     {noindex && <meta name="robots" content="noindex" />}
-    <link rel="preload" href="/fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/young-serif.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <slot />
@@ -29,38 +30,26 @@ const { title, description, noindex = false } = Astro.props;
 
 <style is:global>
   @font-face {
-    font-family: "Bagel Fat One";
+    font-family: "Young Serif";
     font-weight: 400;
     font-display: swap;
-    src: url("/fonts/bagel-fat-one.woff2") format("woff2");
+    src: url("/fonts/young-serif.woff2") format("woff2");
   }
   @font-face {
-    font-family: Figtree;
-    font-weight: 300 900;
+    font-family: "Instrument Sans";
+    font-weight: 400 700;
     font-display: swap;
-    src: url("/fonts/figtree.woff2") format("woff2");
-  }
-  @font-face {
-    font-family: DotGothic16;
-    font-weight: 400;
-    font-display: swap;
-    src: url("/fonts/dotgothic16.woff2") format("woff2");
+    src: url("/fonts/instrument-sans.woff2") format("woff2");
   }
   :root {
-    --page: #fde3ec;
-    --field: #fff;
-    --line: #eda9be;
-    --ink: #2b0a14;
-    --soft: #6e3a4b;
-    --cherry: #b8123a;
-    --wine: #7d0721;
-    --butter: #ffe04d;
-    --blue: #0c1450;
-    --display: "Bagel Fat One", system-ui, sans-serif;
-    --body: Figtree, system-ui, sans-serif;
-    --curtain:
-      radial-gradient(70% 60% at 50% 30%, #ffd9e670, #ffd9e600), linear-gradient(#4b041600 70%, #4b0416aa),
-      repeating-linear-gradient(90deg, #8d0a26 0, #c3163a 16px, #e2325a 30px, #c8183f 44px, #7d0721 62px);
+    --page: #070b24;
+    --surface: #0b1030;
+    --ink: #fff7e9;
+    --soft: #b9bfdc;
+    --gold: #ffda9d;
+    --line: rgba(190, 200, 255, 0.16);
+    --display: "Young Serif", Georgia, serif;
+    --body: "Instrument Sans", system-ui, sans-serif;
   }
   *,
   *::before,
@@ -69,7 +58,7 @@ const { title, description, noindex = false } = Astro.props;
   }
   body {
     margin: 0;
-    font: 17px/1.55 var(--body);
+    font: 400 15px/1.5 var(--body);
     color: var(--ink);
     background: var(--page);
   }
@@ -77,17 +66,15 @@ const { title, description, noindex = false } = Astro.props;
   h2 {
     font-family: var(--display);
     font-weight: 400;
-    line-height: 1;
     text-wrap: balance;
     margin: 0;
   }
   p {
     margin: 0;
-    max-width: 52ch;
     text-wrap: pretty;
   }
   :focus-visible {
-    outline: 3px solid var(--cherry);
-    outline-offset: 3px;
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
   }
 </style>

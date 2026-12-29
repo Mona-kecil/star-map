@@ -1,127 +1,221 @@
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { parseVideo } from "../../src/lib/video";
+import { expect, test } from "vite-plus/test";
+import {
+  blankDraft,
+  type DraftState,
+  draftToRequest,
+  LIMITS,
+  moonPhaseId,
+  parseDraft,
+  type PickNight,
+} from "../../src/lib/video";
+import { age, cues, eclipses, hasSecretStar, moonSvg, whenLabel } from "../../src/scripts/cues";
+import { companion } from "../../src/sky/companion";
 
-const NOW = "2026-12-28T12:00:00Z";
-beforeEach(() => void vi.useFakeTimers({ now: new Date(NOW) }));
-afterEach(() => void vi.useRealTimers());
+const NOW = new Date("2026-12-28T12:00:00Z");
 
-const night = { moment: "jadian", date: "2025-02-14", time: "20:00", city: "Yogyakarta", glow: "auto" };
-const good = {
-  template: "pasangan",
-  frame: "pink",
-  names: "Rani & Dimas",
-  message: "jauh dikit gak papa",
-  nights: [night],
-};
-const born = { ...night, moment: "lahir_kamu", date: "2002-03-09" };
-const me = { ...night, moment: "lahir_aku", date: "2003-07-21" };
-const reunion = { ...night, moment: "ketemu_lagi", date: "2027-06-12" };
-
-const withNights = (...nights: object[]) => ({ ...good, nights });
-const moments = (input: unknown) => parseVideo(input)?.nights.map((one) => one.moment);
-
-test("keeps a good request and tidies its text", () => {
-  expect(parseVideo({ ...good, names: "  Rani  &\nDimas ", extra: 1, nights: [{ ...night, extra: 2 }] })).toEqual(good);
+const samplePick = (overrides: Partial<PickNight> = {}): PickNight => ({
+  id: "p1",
+  caption: "malam pertama ketemu",
+  sure: "tanggal",
+  date: "2024-08-17",
+  city: "Yogyakarta",
+  note: "hujan deras di alun-alun",
+  ...overrides,
 });
 
-test.each([
-  ["no names", { names: " " }],
-  ["names too long", { names: "a".repeat(33) }],
-  ["an unknown template", { template: "bapak" }],
-  ["an unknown frame", { frame: "emas" }],
-  ["a built-in object key as a frame", { frame: "constructor" }],
-  ["a built-in object key as a template", { template: "constructor" }],
-  ["nights that are not a list", { nights: night }],
-  ["no nights", { nights: [] }],
-  ["a night that is not an object", { nights: [null] }],
-])("refuses %s", (_, wrong) => {
-  expect(parseVideo({ ...good, ...wrong })).toBeNull();
+const sampleDraft = (overrides: Partial<DraftState> = {}): DraftState => ({
+  who: "aku",
+  born: "1998-05-14",
+  city: "Jakarta",
+  page: 0,
+  picks: [],
+  title: "",
+  message: "",
+  ...overrides,
 });
 
-test.each([
-  ["a day that does not exist", { date: "2025-02-30" }],
-  ["the future", { date: "2999-01-01" }],
-  ["before 1920", { date: "1919-12-31" }],
-  ["a time that does not exist", { time: "24:00" }],
-  ["an unknown city", { city: "Atlantis" }],
-  ["a built-in object key as a city", { city: "constructor" }],
-  ["an unknown constellation", { glow: "Zzz" }],
-  ["an unknown moment", { moment: "putus" }],
-  ["a moment of the other template", { moment: "lahir_ibu" }],
-])("refuses a night with %s", (_, wrong) => {
-  expect(parseVideo(withNights({ ...night, ...wrong }))).toBeNull();
+test("parseDraft returns a clean blank draft for non-objects and honors fallbackWho", () => {
+  for (const bad of [null, undefined, 42, "str", []]) {
+    expect(parseDraft(bad, "ibu")).toEqual(blankDraft("ibu"));
+  }
 });
 
-test("a date is in the past while it is today anywhere on Earth", () => {
-  // At 12:00 UTC it is already 29 December in UTC+14.
-  expect(parseVideo(withNights({ ...night, date: "2026-12-29" }))).not.toBeNull();
-  expect(parseVideo(withNights({ ...night, date: "2026-12-30" }))).toBeNull();
+test("parseDraft keeps valid fields, clips text, and sanitizes invalid values", () => {
+  const parsed = parseDraft({
+    who: "constructor",
+    born: "1998-05-14",
+    city: "constructor",
+    page: -2,
+    title: "a".repeat(LIMITS.title + 10),
+    message: "b".repeat(LIMITS.message + 10),
+    picks: [
+      {
+        id: "ok",
+        caption: "c".repeat(LIMITS.caption + 5),
+        sure: "tanggal",
+        date: "2020-03-16",
+        city: "Atlantis",
+        note: "d".repeat(LIMITS.note + 5),
+        hour: "21:30",
+        soft: true,
+      },
+      // Duplicate id is dropped.
+      { id: "ok", caption: "dup", sure: "tanggal", date: "2021-01-01", city: "Bandung", note: "" },
+      // Bad date, bad sure, pre-1920 date, missing id are dropped.
+      { id: "bad1", caption: "x", sure: "tanggal", date: "2025-02-30", city: "Jakarta", note: "" },
+      { id: "bad2", caption: "x", sure: "minggu", date: "2020-01-01", city: "Jakarta", note: "" },
+      { id: "bad3", caption: "x", sure: "tanggal", date: "1919-12-31", city: "Jakarta", note: "" },
+      { id: "", caption: "x", sure: "tanggal", date: "2020-01-01", city: "Jakarta", note: "" },
+    ],
+  });
+
+  expect(parsed).toEqual({
+    who: "aku",
+    born: "1998-05-14",
+    city: "Jakarta",
+    page: 0,
+    title: "a".repeat(LIMITS.title),
+    message: "b".repeat(LIMITS.message),
+    picks: [
+      {
+        id: "ok",
+        caption: "c".repeat(LIMITS.caption),
+        sure: "tanggal",
+        date: "2020-03-16",
+        city: "Jakarta",
+        note: "d".repeat(LIMITS.note),
+        hour: "21:30",
+        soft: true,
+      },
+    ],
+  });
 });
 
-test("takes one to three past nights, and one reunion on top", () => {
-  const third = { ...night };
-  const fourth = { ...night, moment: "favorit", date: "2026-02-14" };
-  expect(parseVideo(withNights(born, me, third))?.nights).toHaveLength(3);
-  expect(parseVideo(withNights(born, me, third, reunion))?.nights).toHaveLength(4);
-  expect(parseVideo(withNights(born, me, third, fourth))).toBeNull();
+test("draftToRequest rejects missing, invalid, today, or future birth dates", () => {
+  for (const born of ["", "2025-02-30", "1919-12-31", "2026-12-28", "2026-12-29", "2099-01-01"]) {
+    expect(draftToRequest(sampleDraft({ born }), NOW)).toBeNull();
+  }
 });
 
-test("refuses the same moment twice", () => {
-  expect(parseVideo(withNights(night, { ...night, date: "2024-01-01" }))).toBeNull();
+test("draftToRequest builds birth night with defaults and respects pronouns", () => {
+  const selfReq = draftToRequest(sampleDraft(), NOW)!;
+  expect(selfReq.who).toBe("kamu");
+  expect(selfReq.names).toBe("Buat aku");
+  expect(selfReq.message).toBe("makasih udah bertahan sejauh ini");
+  expect(selfReq.nights).toHaveLength(1);
+  expect(selfReq.nights[0]?.moment).toBe("malam aku lahir");
+  expect(selfReq.nights[0]?.note).toMatch(/malam,/);
+
+  const ibuReq = draftToRequest(sampleDraft({ who: "ibu", title: "Buat Mama", message: "terima kasih" }), NOW)!;
+  expect(ibuReq.who).toBe("Ibu");
+  expect(ibuReq.names).toBe("Buat Mama");
+  expect(ibuReq.message).toBe("terima kasih");
+  expect(ibuReq.nights[0]?.moment).toBe("malam Ibu lahir");
 });
 
-test("the reunion is never the only night", () => {
-  expect(parseVideo(withNights(reunion), { fresh: true })).toBeNull();
-});
+test("draftToRequest handles exact dates, month stretches with clamping, years, soft flag, and chronological sorting", () => {
+  const draft = sampleDraft({
+    born: "1998-05-14",
+    picks: [
+      // Month stretch in current month clamps `until` to today.
+      samplePick({ id: "now-month", sure: "bulan", date: "2026-12-15", caption: "bulan ini", soft: true }),
+      // Year-only pick sets `about`.
+      samplePick({ id: "yr", sure: "tahun", date: "2010-07-01", caption: "malam takbiran", note: "  kumpul  " }),
+      // Exact date with custom hour.
+      samplePick({ id: "exact", sure: "tanggal", date: "2018-01-31", hour: "20:29", caption: "malam blood moon" }),
+      // Month stretch in birth month clamps `date` to `born`.
+      samplePick({ id: "birth-month", sure: "bulan", date: "1998-05-20", caption: "bulan lahir" }),
+      // Regular month stretch (Feb 2024 leap year -> 29 days).
+      samplePick({ id: "leap", sure: "bulan", date: "2024-02-15", caption: "februari kabisat" }),
+    ],
+  });
 
-test("a new order's reunion is later than now and at most two years ahead", () => {
-  const fresh = (date: string, time = "20:00") =>
-    parseVideo(withNights(night, { ...reunion, date, time }), { fresh: true }) !== null;
-  // Now is 19:00 WIB on 28 December 2026.
-  expect(fresh("2026-12-28", "19:01")).toBe(true);
-  expect(fresh("2026-12-28", "19:00")).toBe(false);
-  expect(fresh("2026-12-27")).toBe(false);
-  expect(fresh("2028-12-28", "19:00")).toBe(true);
-  expect(fresh("2028-12-28", "19:01")).toBe(false);
-});
-
-test("a stored order still opens after the reunion has passed", () => {
-  const order = withNights(night, reunion);
-  expect(parseVideo(order, { fresh: true })).toEqual(order);
-  vi.setSystemTime(new Date("2029-08-01T00:00:00Z"));
-  expect(parseVideo(order)).toEqual(order);
-  expect(parseVideo(order, { fresh: true })).toBeNull();
-});
-
-test("sorts the nights oldest first", () => {
-  expect(moments(withNights(reunion, night, me, born))).toEqual(["lahir_kamu", "lahir_aku", "jadian", "ketemu_lagi"]);
-});
-
-test("sorts by the real moment, not by the clock on the wall", () => {
-  // 20:00 in Jayapura (UTC+9) comes two hours before 20:00 in Surabaya (UTC+7), and 21:00 WIB after 22:00 WIT.
-  const wib = { ...night, moment: "lahir_kamu", city: "Surabaya" };
-  const wit = { ...night, moment: "lahir_aku", city: "Jayapura" };
-  expect(moments(withNights(wib, wit))).toEqual(["lahir_aku", "lahir_kamu"]);
-  expect(moments(withNights({ ...wit, time: "22:00" }, { ...wib, time: "21:00" }))).toEqual([
-    "lahir_aku",
-    "lahir_kamu",
+  const req = draftToRequest(draft, NOW)!;
+  expect(req.nights.map((n) => n.moment)).toEqual([
+    "malam aku lahir",
+    "bulan lahir",
+    "malam takbiran",
+    "malam blood moon",
+    "februari kabisat",
+    "bulan ini",
   ]);
+
+  const birthMonth = req.nights[1]!;
+  expect(birthMonth.date).toBe("1998-05-14");
+  expect(birthMonth.until).toBe("1998-05-31");
+
+  const yearOnly = req.nights[2]!;
+  expect(yearOnly.about).toBe("sekitar 2010");
+  expect(yearOnly.note).toBe("kumpul");
+
+  const exact = req.nights[3]!;
+  expect(exact.date).toBe("2018-01-31");
+  expect(exact.time).toBe("20:29");
+  expect(exact.until).toBeUndefined();
+  expect(exact.about).toBeUndefined();
+
+  const leap = req.nights[4]!;
+  expect(leap.date).toBe("2024-02-01");
+  expect(leap.until).toBe("2024-02-29");
+
+  const currentMonth = req.nights[5]!;
+  expect(currentMonth.date).toBe("2026-12-01");
+  expect(currentMonth.until).toBe("2026-12-28");
+  expect(currentMonth.soft).toBe(true);
 });
 
-test("nothing may come after the reunion", () => {
-  const tonight = { ...night, date: "2026-12-28", time: "22:00" };
-  expect(
-    parseVideo(withNights(tonight, { ...reunion, date: "2026-12-28", time: "21:00" }), { fresh: true }),
-  ).toBeNull();
+test("moonPhaseId labels full, new, waxing, and waning moons accurately", () => {
+  // Total lunar eclipse peak on 2018-01-31 13:29 UTC is full moon.
+  const full = moonPhaseId(new Date("2018-01-31T13:29:00Z"));
+  expect(full.fraction).toBeGreaterThan(0.99);
+  expect(full.label).toBe("purnama");
+
+  // Solar eclipse on 2024-04-08 18:17 UTC is new moon.
+  const dark = moonPhaseId(new Date("2024-04-08T18:17:00Z"));
+  expect(dark.fraction).toBeLessThan(0.02);
+  expect(dark.label).toBe("bulan baru, langitnya gelap");
+
+  // Four days after new moon: waxing crescent.
+  const waxing = moonPhaseId(new Date("2024-04-12T18:00:00Z"));
+  expect(waxing.label).toBe("sabit yang lagi tumbuh");
+
+  // Four days before new moon: waning crescent.
+  const waning = moonPhaseId(new Date("2024-04-04T18:00:00Z"));
+  expect(waning.label).toBe("sabit tipis menjelang pagi");
 });
 
-test("the mother's template offers her nights", () => {
-  const lahir = { ...night, moment: "lahir_ibu", date: "1975-05-05" };
-  const jadi = { ...night, moment: "jadi_ibu", date: "2002-03-09" };
-  expect(moments({ ...good, template: "ibu", nights: [jadi, lahir] })).toEqual(["lahir_ibu", "jadi_ibu"]);
-  expect(parseVideo({ ...good, template: "ibu", nights: [night] })).toBeNull();
-});
+test("cues helpers compute age, eclipses, cues, labels, moon SVG, and secret star consistently", () => {
+  expect(age("1998-05-14", "2026-05-13")).toBe(27);
+  expect(age("1998-05-14", "2026-05-14")).toBe(28);
 
-test("refuses things that are not an object", () => {
-  expect([null, 1, "x", []].map((input) => parseVideo(input))).toEqual([null, null, null, null]);
+  const foundEclipses = eclipses("1998-05-14", "Jakarta", NOW);
+  expect(foundEclipses.length).toBeGreaterThan(0);
+  // 2018-01-31 total lunar eclipse was high in the evening sky over Jakarta.
+  const jan2018 = foundEclipses.find((c) => c.date === "2018-01-31");
+  expect(jan2018).toBeDefined();
+  expect(jan2018?.id).toBe("e2018-01-31");
+  expect(jan2018?.sure).toBe("tanggal");
+  expect(jan2018?.hour).toMatch(/^\d{2}:\d{2}$/);
+
+  const draft = sampleDraft({ who: "ibu", born: "1975-08-20" });
+  const list = cues(draft, NOW);
+  expect(list.some((c) => c.id === "anak")).toBe(true);
+  expect(list.some((c) => c.id === "1983-06-11")).toBe(true);
+  expect(list.some((c) => c.id === "1999-12-31")).toBe(true);
+
+  const filtered = cues({ ...draft, picks: [samplePick({ id: "anak" })] }, NOW);
+  expect(filtered.some((c) => c.id === "anak")).toBe(false);
+
+  expect(whenLabel({ sure: "tanggal", date: "2024-08-17" })).toBe("17 Agustus 2024");
+  expect(whenLabel({ sure: "bulan", date: "2024-08-15" })).toBe("sekitar Agustus 2024");
+  expect(whenLabel({ sure: "tahun", date: "2024-07-01" })).toBe("sekitar tahun 2024");
+
+  const svg = moonSvg(new Date("2018-01-31T13:29:00Z"), 40, true);
+  expect(svg).toContain("<svg");
+  expect(svg).toContain("#f3a06c");
+
+  // hasSecretStar agrees with companion() on draftToRequest().
+  const req = draftToRequest(draft, NOW)!;
+  expect(hasSecretStar(draft, NOW)).toBe(companion(req.nights, req.born, NOW, req.who) !== null);
+  expect(hasSecretStar(sampleDraft({ born: "2024-01-01" }), NOW)).toBe(false);
 });
