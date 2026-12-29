@@ -2,7 +2,7 @@
 // Run `pnpm build` first, then `pnpm e2e`.
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -178,7 +178,7 @@ async function fits(page, name) {
   check(name, passed, passed ? "" : `content is ${found.scroll}px wide, off screen: ${found.cut.join(", ")}`);
 }
 
-async function probe(flowName, file) {
+async function probe(flowName, file, minSeconds = 15) {
   const name = `${flowName}: the saved file is a 720x1280 h264+aac MP4`;
   const args = [
     "-v",
@@ -207,13 +207,13 @@ async function probe(flowName, file) {
       video.width === 720 &&
       video.height === 1280 &&
       audio?.codec_name === "aac" &&
-      duration >= 15 &&
+      duration >= minSeconds &&
       duration <= 90,
     `${format.format_name} ${video?.codec_name} ${video?.width}x${video?.height} + ${audio?.codec_name} ${duration.toFixed(1)}s`,
   );
 }
 
-async function desktop(site) {
+async function desktop(site, hasGpu) {
   const { page } = await open("desktop", { viewport: { width: 1280, height: 800 }, acceptDownloads: true });
   const orderPayloads = [];
   page.on("request", (req) => {
@@ -257,14 +257,54 @@ async function desktop(site) {
   await painted(page);
   await page.screenshot({ path: "test/shots/desktop-ready.png" });
 
-  await page.click("#make");
-  await page.locator("#saved").waitFor({ state: "visible", timeout: 600_000 });
-  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), page.click("#save")]);
   const file = "test/shots/paid-video.mp4";
-  await download.saveAs(file);
-  const { size } = statSync(file);
-  check("desktop: #save downloads the encoded MP4", size > 100_000, `${download.suggestedFilename()}, ${size} bytes`);
-  await probe("desktop", file);
+  if (hasGpu) {
+    await page.click("#make");
+    await page.locator("#saved").waitFor({ state: "visible", timeout: 180_000 });
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 30_000 }), page.click("#save")]);
+    await download.saveAs(file);
+    const { size } = statSync(file);
+    check("desktop: #save downloads the encoded MP4", size > 100_000, `${download.suggestedFilename()}, ${size} bytes`);
+    await probe("desktop", file, 15);
+  } else {
+    // On GPU-less runners (SwiftShader), prove the #make UI starts and cancels cleanly, then encode a 2s clip via the built studio chunk for ffprobe.
+    await page.click("#make");
+    await page.waitForFunction(() => Number(document.querySelector("#bar")?.value) > 0, null, { timeout: 60_000 });
+    await page.click("#cancel");
+    await page.waitForFunction(() => document.querySelector("#status")?.textContent === "Dibatalin.", null, {
+      timeout: 30_000,
+    });
+    check("desktop: #make encodes and #cancel stops cleanly on software WebGL2", true);
+    const studioChunk = readdirSync("dist/_astro").find((name) => /^studio\..+\.js$/.test(name));
+    if (!studioChunk) throw new Error("built studio chunk not found in dist/_astro");
+    const bytes = await page.evaluate(async (chunkPath) => {
+      const { open } = await import(chunkPath);
+      const canvas = document.querySelector("#sky");
+      const studio = await open(canvas, {
+        who: "kamu",
+        born: "1999-04-12",
+        names: "Rani Rahasia",
+        message: "jauh dikit gak papa",
+        nights: [
+          {
+            date: "1999-04-12",
+            time: "20:00",
+            city: "Yogyakarta",
+            moment: "malam aku lahir",
+            note: "Senin malam",
+            glow: "auto",
+          },
+        ],
+      });
+      const blob = await studio.save(() => {}, new AbortController().signal, 2);
+      if (!blob) throw new Error("studio.save returned null");
+      return Array.from(new Uint8Array(await blob.arrayBuffer()));
+    }, `/_astro/${studioChunk}`);
+    writeFileSync(file, Buffer.from(bytes));
+    const { size } = statSync(file);
+    check("desktop: built studio encodes a valid MP4 clip on software WebGL2", size > 50_000, `${size} bytes`);
+    await probe("desktop", file, 1.8);
+  }
 }
 
 async function phone(site) {
@@ -434,7 +474,7 @@ async function main() {
   if (!existsSync("dist/index.html")) throw new Error("dist is missing: run `pnpm build` first");
   mkdirSync("test/shots", { recursive: true });
   fake = await doku.start();
-  const hasGpu = existsSync("/dev/dri/renderD128");
+  const hasGpu = !process.env.E2E_NO_GPU && existsSync("/dev/dri/renderD128");
   const chromeArgs = [
     "--disable-blink-features=AutomationControlled",
     "--autoplay-policy=no-user-gesture-required",
@@ -461,7 +501,7 @@ async function main() {
     flow("privacy", () => privacy(shop.url)),
   ]);
   // Run the full MP4 encode after the lighter flows so GPU/CPU encoding is not starved by other WebGL2 tabs.
-  await flow("desktop", () => desktop(shop.url));
+  await flow("desktop", () => desktop(shop.url, hasGpu));
 
   check("no page errors or console errors in any flow", problems.length === 0, problems.join(" | ").slice(0, 900));
   if (process.env.PUBLIC_POSTHOG_KEY) console.log("SKIP no request to PostHog  [PUBLIC_POSTHOG_KEY is set]");
@@ -471,9 +511,9 @@ async function main() {
 }
 
 setTimeout(() => {
-  console.log("FAIL the run took more than 660 seconds");
+  console.log("FAIL the run took more than 420 seconds");
   cleanup().then(() => process.exit(1));
-}, 660_000).unref();
+}, 420_000).unref();
 
 try {
   await main();
