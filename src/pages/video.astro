@@ -1,76 +1,99 @@
 ---
-import "../components/controls.css";
 import Page from "../layouts/Page.astro";
 ---
 
-<Page title="Video langit kalian, Sky Rewind" description="Video langit kalian dari Sky Rewind." noindex>
-  <main>
-    <a class="brand" href="/">
-      Sky Rewind
-    </a>
+<Page title="Video langitmu — Sky Rewind" description="Video langit malammu dari Sky Rewind." noindex>
+  <div class="shell">
+    <main class="app">
+      <header class="head">
+        <a class="brand" href="/">
+          Sky Rewind
+        </a>
+      </header>
 
-    <section id="state-wait" data-state="wait">
-      <h1>Lagi nunggu kabar pembayaran dari DOKU</h1>
-      <p>Biasanya gak lama. Halaman ini ngecek sendiri, jadi tinggal tungguin aja.</p>
-    </section>
+      <section id="state-wait" data-state="wait">
+        <h1>Lagi nunggu kabar pembayaran dari DOKU</h1>
+        <p class="lead">Biasanya nggak lama. Halaman ini ngecek sendiri, jadi tinggal tungguin aja.</p>
+      </section>
 
-    <section id="state-ready" data-state="ready" hidden>
-      <h1>Videonya udah jadi</h1>
-      <canvas id="sky" width="1080" height="1920" role="img" aria-label="Video langit kalian"></canvas>
-      <button class="link" type="button" id="again" disabled>
-        Puter dari awal
-      </button>
-      <p class="warn" id="open-browser" hidden>
-        Buka link ini di Chrome atau Safari ya, di sini videonya belum bisa disimpen. Salin linknya pake tombol di
-        bawah.
-      </p>
-      <button class="btn" type="button" id="save-video" disabled>
-        Simpan video
-      </button>
-      <button class="btn quiet" type="button" id="save-picture" disabled>
-        Simpan gambar
-      </button>
-      <p id="progress" role="status"></p>
-      <button class="btn" type="button" id="share" hidden>
-        Bagiin atau simpan
-      </button>
-    </section>
+      <section id="state-ready" data-state="ready" hidden>
+        <h1>Videonya siap dibikin</h1>
+        <p class="lead">
+          Semuanya dibikin langsung di browser ini. Simpan videonya sekarang ya, kami nggak punya salinannya.
+        </p>
+        <canvas id="sky" width="1080" height="1920" role="img" aria-label="Video langitnya"></canvas>
+        <div class="center-row">
+          <button type="button" class="text" id="again" disabled>
+            Putar lagi
+          </button>
+        </div>
+        <button type="button" class="gold wide" id="make" disabled>
+          Bikin videonya
+        </button>
+        <progress id="bar" value="0" max="1" hidden aria-label="Kemajuan"></progress>
+        <p id="status" role="status"></p>
+        <button type="button" class="text" id="cancel" hidden>
+          Batal
+        </button>
+        <div id="saved" class="row" hidden>
+          <button type="button" class="gold" id="save">
+            Simpan video
+          </button>
+          <button type="button" class="yes" id="share" hidden>
+            Kirim ke WhatsApp
+          </button>
+        </div>
+      </section>
 
-    <section id="state-unknown" data-state="unknown" hidden>
-      <h1>Videonya gak ketemu</h1>
-      <p>Linknya kayaknya kepotong atau salah. Cek lagi link yang kamu simpen ya.</p>
-      <a class="btn" href="/">
-        Balik ke halaman utama
-      </a>
-    </section>
+      <section id="state-empty" data-state="empty" hidden>
+        <h1>Malam-malammu nggak ketemu di browser ini</h1>
+        <p class="lead">
+          Malam yang kamu tulis cuma disimpan di browser tempat kamu nulisnya. Kalau kamu buka link ini dari HP atau
+          browser lain, tulis lagi malamnya — nggak perlu bayar lagi.
+        </p>
+        <a class="gold wide link-btn" id="rewrite" href="/">
+          Tulis lagi malamnya
+        </a>
+      </section>
 
-    <section id="state-refunded" data-state="refunded" hidden>
-      <h1>Uangnya udah dibalikin</h1>
-      <p>Pembayaran buat video ini udah direfund, jadi videonya gak bisa dibuka lagi.</p>
-      <a class="btn" href="/">
-        Balik ke halaman utama
-      </a>
-    </section>
+      <section id="state-unknown" data-state="unknown" hidden>
+        <h1>Videonya nggak ketemu</h1>
+        <p class="lead">Linknya kayaknya kepotong atau salah. Cek lagi link yang kamu simpan ya.</p>
+        <a class="gold wide link-btn" href="/">
+          Balik ke halaman utama
+        </a>
+      </section>
 
-    <section id="state-error" data-state="error" hidden>
-      <h1>Gagal nyambung</h1>
-      <p>Cek internet kamu terus coba lagi ya.</p>
-      <button class="btn" type="button" id="retry">
-        Coba lagi
-      </button>
-    </section>
+      <section id="state-refunded" data-state="refunded" hidden>
+        <h1>Uangnya udah dibalikin</h1>
+        <p class="lead">Pembayaran buat video ini udah direfund, jadi videonya nggak bisa dibuka lagi.</p>
+        <a class="gold wide link-btn" href="/">
+          Balik ke halaman utama
+        </a>
+      </section>
 
-    <div class="keep" id="keep" hidden>
-      <p class="fine">Simpen link halaman ini, videonya bisa dibuka lagi dari situ.</p>
-      <button class="btn quiet" type="button" id="copy-link">
-        Salin link
-      </button>
-      <a class="btn quiet" id="wa-link" href="https://wa.me/" target="_blank" rel="noopener noreferrer">
-        Kirim link ke WA
-      </a>
-      <input id="link-text" aria-label="Link video" readonly hidden />
-    </div>
-  </main>
+      <section id="state-error" data-state="error" hidden>
+        <h1>Gagal nyambung</h1>
+        <p class="lead">Cek internet kamu terus coba lagi ya.</p>
+        <button type="button" class="gold wide" id="retry">
+          Coba lagi
+        </button>
+      </section>
+
+      <div class="keep" id="keep" hidden>
+        <p class="lead">Simpan link halaman ini. Buka lagi di browser yang sama kalau mau bikin ulang videonya.</p>
+        <div class="row">
+          <button type="button" class="yes" id="copy-link">
+            Salin link
+          </button>
+          <a class="yes link-btn" id="wa-link" href="https://wa.me/" target="_blank" rel="noopener noreferrer">
+            Kirim link ke WA
+          </a>
+        </div>
+        <input id="link-text" aria-label="Link video" readonly hidden />
+      </div>
+    </main>
+  </div>
 </Page>
 
 <script>
@@ -78,73 +101,163 @@ import Page from "../layouts/Page.astro";
 </script>
 
 <style>
-  :global(html) {
-    background: #8d0a26;
-  }
-  :global(body) {
+  .shell {
+    padding: 8px;
     min-height: 100vh;
-    background: var(--curtain);
-    color: #fff;
   }
-  main {
-    max-width: 420px;
-    margin: auto;
-    padding: 0 20px 64px;
-    text-align: center;
+  .app {
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    overflow: hidden;
+    max-width: 560px;
+    margin: 0 auto;
+    font: 400 15px/1.5 var(--body);
+  }
+  .head {
+    padding: 20px 22px 0;
   }
   .brand {
-    display: block;
-    color: inherit;
+    font: 400 18px/1.2 var(--display);
+    color: var(--gold);
     text-decoration: none;
   }
-  section,
-  .keep {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
   section {
-    padding-top: 20px;
+    padding: 22px 22px 28px;
   }
   h1 {
-    font-size: clamp(2rem, 9vw, 2.7rem);
-    text-shadow: 0 0.06em 0 var(--wine);
+    font: 400 clamp(26px, 7vw, 34px) / 1.15 var(--display);
+    margin-bottom: 10px;
   }
-  p {
+  .lead {
+    color: var(--soft);
+    margin-bottom: 16px;
+  }
+  button,
+  .link-btn {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    min-height: 44px;
+    border-radius: 12px;
+  }
+  .link-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    text-align: center;
+  }
+  .gold {
+    background: var(--gold);
+    color: #1a1533;
+    font-weight: 600;
+    padding: 0 18px;
+  }
+  .yes {
+    border: 1px solid rgba(255, 218, 157, 0.6);
+    color: var(--gold);
+    padding: 0 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .yes:hover {
+    background: rgba(255, 218, 157, 0.12);
+  }
+  .text {
+    color: var(--soft);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    padding: 0 4px;
+  }
+  .wide {
+    width: 100%;
+    margin-top: 16px;
+    min-height: 52px;
+  }
+  #state-ready .wide {
+    max-width: 340px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     margin-inline: auto;
-    font-weight: 550;
   }
   #sky {
-    margin-top: 6px;
-    border: 5px solid #fffdfb;
+    display: block;
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+    margin: 18px auto 0;
     border-radius: 16px;
-    box-shadow: 0 24px 44px -12px #3a0210;
+    background: #050818;
   }
-  .link {
-    margin: -8px auto 0;
+  .center-row {
+    display: flex;
+    justify-content: center;
+    margin-top: 6px;
   }
-  .warn {
-    color: var(--butter);
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    margin-top: 14px;
+    align-items: center;
+    justify-content: center;
   }
-  #progress:empty {
+  #bar {
+    width: 100%;
+    height: 8px;
+    margin-top: 16px;
+    accent-color: #ffda9d;
+  }
+  #status {
+    margin-top: 12px;
+    color: var(--soft);
+    text-align: center;
+  }
+  #status:empty {
     display: none;
   }
+  #cancel {
+    display: block;
+    margin: 6px auto 0;
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
   .keep {
-    border-top: 2px dashed #ffffff80;
-    margin-top: 40px;
-    padding-top: 28px;
+    border-top: 1px solid var(--line);
+    padding: 20px 22px 26px;
+  }
+  .keep .row {
+    justify-content: flex-start;
   }
   input {
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    margin-top: 12px;
+    padding: 0 12px;
     font: inherit;
     font-size: 16px;
     color: var(--ink);
-    background: #fff;
-    border: 2px solid var(--line);
-    border-radius: 11px;
-    padding: 12px;
-    width: 100%;
+    background: #0d1338;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color-scheme: dark;
   }
-  :focus-visible {
-    outline-color: #fff;
+  [hidden] {
+    display: none !important;
+  }
+  @media (max-width: 430px) {
+    section,
+    .keep,
+    .head {
+      padding-inline: 16px;
+    }
   }
 </style>
