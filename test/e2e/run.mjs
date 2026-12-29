@@ -100,6 +100,7 @@ async function startWorker(name, vars) {
 const problems = [];
 const posthog = [];
 const pages = new Map();
+const contexts = new Map();
 
 /** A fresh browser context whose errors and analytics requests are all collected. */
 async function open(flow, options = {}, expected = () => false) {
@@ -124,8 +125,12 @@ async function open(flow, options = {}, expected = () => false) {
   });
   context.on("weberror", (e) => problems.push(`${flow}: ${brief(e.error())}`));
   const page = await context.newPage();
-  page.setDefaultTimeout(15_000);
+  page.setDefaultTimeout(30_000);
   pages.set(flow, page);
+  const owner = flow.split("-")[0];
+  const list = contexts.get(owner) ?? [];
+  list.push(context);
+  contexts.set(owner, list);
   return { context, page };
 }
 
@@ -140,6 +145,10 @@ async function flow(name, body) {
       .get(name)
       ?.screenshot({ path: failureShot })
       .catch(() => {});
+  } finally {
+    const owned = contexts.get(name) ?? [];
+    contexts.delete(name);
+    await Promise.all(owned.map((ctx) => ctx.close().catch(() => {})));
   }
 }
 
@@ -399,7 +408,7 @@ async function closed(site) {
   // Close the tab and reopen in the same browser context to verify localStorage persistence.
   await page.close();
   const reopened = await context.newPage();
-  reopened.setDefaultTimeout(15_000);
+  reopened.setDefaultTimeout(30_000);
   pages.set("closed", reopened);
   watch(reopened);
   await reopened.goto(`${site}/`);
@@ -495,13 +504,21 @@ async function main() {
   const version = await (await browser.newBrowserCDPSession()).send("Browser.getVersion");
   userAgent = version.userAgent.replace("HeadlessChrome", "Chrome");
 
-  await Promise.all([
-    flow("phone", () => phone(shop.url)),
-    flow("closed", () => closed(shut.url)),
-    flow("privacy", () => privacy(shop.url)),
-  ]);
-  // Run the full MP4 encode after the lighter flows so GPU/CPU encoding is not starved by other WebGL2 tabs.
-  await flow("desktop", () => desktop(shop.url, hasGpu));
+  if (hasGpu) {
+    await Promise.all([
+      flow("phone", () => phone(shop.url)),
+      flow("closed", () => closed(shut.url)),
+      flow("privacy", () => privacy(shop.url)),
+    ]);
+    // Run the full MP4 encode after the lighter flows so GPU/CPU encoding is not starved by other WebGL2 tabs.
+    await flow("desktop", () => desktop(shop.url, hasGpu));
+  } else {
+    // On GPU-less runners, run WebGL2 flows one at a time so SwiftShader tabs never starve each other's main thread.
+    await flow("privacy", () => privacy(shop.url));
+    await flow("phone", () => phone(shop.url));
+    await flow("closed", () => closed(shut.url));
+    await flow("desktop", () => desktop(shop.url, hasGpu));
+  }
 
   check("no page errors or console errors in any flow", problems.length === 0, problems.join(" | ").slice(0, 900));
   if (process.env.PUBLIC_POSTHOG_KEY) console.log("SKIP no request to PostHog  [PUBLIC_POSTHOG_KEY is set]");
