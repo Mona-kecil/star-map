@@ -11,8 +11,10 @@
     "dev:doku": "astro build && wrangler d1 migrations apply star-map --local && CLOUDFLARE_INCLUDE_PROCESS_ENV=true deadbolt run --env-file doku.sandbox.env -- wrangler dev --port 8787 --local-upstream 127.0.0.1:8787"
   },
   "dependencies": {
+    "@mediabunny/aac-encoder": "^1.66.8",
     "astro": "^7.5.3",
     "astronomy-engine": "^2.1.19",
+    "mediabunny": "^1.66.8",
     "posthog-js": "^1.467.13"
   },
   "devDependencies": {

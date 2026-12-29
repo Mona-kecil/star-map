@@ -1,4 +1,5 @@
-// What a buyer asks for. The page, the API and the sky engine all share these tables.
+// Shared domain model for nights, cities, drafts and video requests.
+import { Body, Illumination, MoonPhase } from "astronomy-engine";
 
 type City = { lat: number; lon: number; utc: 7 | 8 | 9 };
 
@@ -28,42 +29,19 @@ export const CITIES = {
 } as const satisfies Record<string, City>;
 export type CityName = keyof typeof CITIES;
 
-/** Every kind of night, and its caption in the video. */
-export const MOMENTS = {
-  lahir_kamu: "malam kamu lahir",
-  lahir_aku: "malam aku lahir",
-  ketemu: "malam pertama kita ketemu",
-  rasa: "malam aku mulai suka kamu",
-  jadian: "malam kita jadian",
-  nikah: "malam kita nikah",
-  favorit: "malam favorit kita",
-  lahir_ibu: "malam Ibu lahir",
-  jadi_ibu: "malam Ibu jadi Ibu",
-  ketemu_lagi: "malam kita ketemu lagi",
-} as const;
-export type MomentId = keyof typeof MOMENTS;
+export const WHO = {
+  aku: { label: "Buat aku", pronoun: "kamu" },
+  ibu: { label: "Buat Ibu", pronoun: "Ibu" },
+  ayah: { label: "Buat Ayah", pronoun: "Ayah" },
+  pasangan: { label: "Buat pasangan", pronoun: "dia" },
+  teman: { label: "Buat teman", pronoun: "dia" },
+} as const satisfies Record<string, { label: string; pronoun: string }>;
+export type WhoId = keyof typeof WHO;
 
-/** Who the gift is for decides which nights are offered. */
-export const TEMPLATES = {
-  pasangan: {
-    label: "Buat pasangan",
-    moments: ["lahir_kamu", "lahir_aku", "ketemu", "rasa", "jadian", "nikah", "favorit", "ketemu_lagi"],
-  },
-  ibu: { label: "Buat Ibu", moments: ["lahir_ibu", "jadi_ibu", "favorit", "ketemu_lagi"] },
-} as const satisfies Record<string, { label: string; moments: readonly MomentId[] }>;
-export type TemplateId = keyof typeof TEMPLATES;
+export const SURE_MODES = ["tanggal", "bulan", "tahun"] as const;
+export type Sure = (typeof SURE_MODES)[number];
 
-/** The strips the photos are printed on. */
-export const FRAMES = {
-  putih: "Putih polos",
-  pink: "Pink hati",
-  macan: "Macan pink",
-  biru: "Biru bintang",
-  hitam: "Item kilau",
-} as const;
-export type FrameId = keyof typeof FRAMES;
-
-/** Constellations that get a name. Order is the order of the menu. */
+/** Constellations that get a name. */
 export const CONSTELLATIONS = {
   Ari: "Aries",
   Tau: "Taurus",
@@ -96,92 +74,204 @@ export const CONSTELLATIONS = {
 } as const;
 export type ConstellationId = keyof typeof CONSTELLATIONS;
 
-export type Night = {
-  moment: MomentId;
-  /** Local calendar date, YYYY-MM-DD. */
+export type PickNight = {
+  id: string;
+  caption: string;
+  sure: Sure;
   date: string;
-  /** Local clock time, HH:MM. */
+  city: CityName;
+  note: string;
+  hour?: string;
+  soft?: boolean;
+};
+
+export type DraftState = {
+  who: WhoId;
+  born: string;
+  city: CityName;
+  page: number;
+  picks: PickNight[];
+  title: string;
+  message: string;
+};
+
+export type StoryNight = {
+  date: string;
   time: string;
   city: CityName;
-  /** The constellation that glows. "auto" picks a famous one that is up, "none" lights nothing. */
+  moment: string;
+  note?: string;
+  /** Present when only the year is remembered ("sekitar 1998"): hides the Moon. */
+  about?: string;
+  /** Present when a month is remembered: animates the Moon across `date..until`. */
+  until?: string;
+  /** Present for a hard night: softens the music and darkens the lake with the Moon. */
+  soft?: boolean;
   glow: ConstellationId | "auto" | "none";
 };
 
-export type VideoRequest = {
-  template: TemplateId;
-  frame: FrameId;
+export type StoryRequest = {
+  who: string;
+  born: string;
   names: string;
   message: string;
-  /** Oldest first. A "ketemu_lagi" night, the only kind still to come, is therefore last. */
-  nights: Night[];
+  nights: StoryNight[];
 };
 
-/** `nights` counts the past nights. One "ketemu_lagi" may come on top. */
-export const LIMITS = { names: 32, message: 60, firstYear: 1920, nights: 3, yearsAhead: 2 } as const;
+export const LIMITS = { title: 24, message: 48, caption: 38, note: 44, firstYear: 1920 } as const;
 export const PRICE = 67_000;
 
 const has = <T extends object>(table: T, key: unknown): key is keyof T =>
   typeof key === "string" && Object.hasOwn(table, key);
-const line = (value: unknown, max: number): string | null => {
-  if (typeof value !== "string") return null;
-  const text = value.replace(/\s+/g, " ").trim();
-  return text && [...text].length <= max ? text : null;
-};
-const isDate = (value: unknown): value is string => {
+
+export const isCity = (value: unknown): value is CityName => has(CITIES, value);
+export const isWho = (value: unknown): value is WhoId => has(WHO, value);
+export const isSure = (value: unknown): value is Sure =>
+  typeof value === "string" && (SURE_MODES as readonly string[]).includes(value);
+export const isTime = (value: unknown): value is string =>
+  typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+export const isDate = (value: unknown): value is string => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const day = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(+day) && day.toISOString().startsWith(value) && day.getUTCFullYear() >= LIMITS.firstYear;
 };
 
 /** The real moment of a night, in UTC milliseconds. */
-export const instant = ({ date, time, city }: Pick<Night, "date" | "time" | "city">) =>
+export const instant = ({ date, time, city }: Pick<StoryNight, "date" | "time" | "city">) =>
   Date.parse(`${date}T${time}:00+0${CITIES[city].utc}:00`);
 
-/** UTC+14 is the furthest ahead any date on Earth can be. */
-const hasHappened = (date: string) => Date.parse(`${date}T00:00:00Z`) <= Date.now() + 14 * 3_600_000;
-const isWithinReach = (at: number) => {
-  const limit = new Date();
-  limit.setUTCFullYear(limit.getUTCFullYear() + LIMITS.yearsAhead);
-  return at <= +limit;
-};
+export const nightDate = (date: string, city: CityName, hour = "20:00") =>
+  new Date(instant({ date, time: isTime(hour) ? hour : "20:00", city }));
 
-function parseNight(input: unknown, offered: readonly MomentId[], fresh: boolean): Night | null {
-  if (typeof input !== "object" || input === null) return null;
-  const { moment, date, time, city, glow } = input as Record<string, unknown>;
-  if (!has(MOMENTS, moment) || !offered.includes(moment)) return null;
-  if (!isDate(date) || typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
-  if (!has(CITIES, city)) return null;
-  if (glow !== "auto" && glow !== "none" && !has(CONSTELLATIONS, glow)) return null;
-  const night: Night = { moment, date, time, city, glow };
-  if (moment !== "ketemu_lagi") return hasHappened(date) ? night : null;
-  const at = instant(night);
-  return isWithinReach(at) && (!fresh || at > Date.now()) ? night : null;
+export const formatDateId = (date: string, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("id-ID", { timeZone: "UTC", ...options }).format(new Date(`${date}T12:00:00Z`));
+
+export function moonPhaseId(date: Date): { fraction: number; label: string } {
+  const fraction = Illumination(Body.Moon, date).phase_fraction;
+  const angle = MoonPhase(date);
+  let label: string;
+  if (fraction > 0.985) label = "purnama";
+  else if (fraction < 0.03) label = "bulan baru, langitnya gelap";
+  else if (angle < 180) {
+    if (fraction < 0.45) label = "sabit yang lagi tumbuh";
+    else if (fraction < 0.55) label = "setengah";
+    else if (fraction < 0.9) label = "bulannya makin bulat";
+    else label = "hampir purnama";
+  } else if (fraction < 0.45) label = "sabit tipis menjelang pagi";
+  else if (fraction < 0.55) label = "setengah";
+  else if (fraction < 0.9) label = "bulannya mulai mengecil";
+  else label = "baru lewat purnama";
+  return { fraction, label };
 }
 
-/**
- * Parses anything from outside into a VideoRequest, or null when a field is missing or wrong.
- * `fresh` is for a new order: its "ketemu_lagi" must still be ahead. A stored order keeps opening after that day.
- */
-export function parseVideo(input: unknown, { fresh = false } = {}): VideoRequest | null {
+export const blankDraft = (who: WhoId = "aku"): DraftState => ({
+  who,
+  born: "",
+  city: "Jakarta",
+  page: 0,
+  picks: [],
+  title: "",
+  message: "",
+});
+
+const clip = (value: unknown, max: number) => (typeof value === "string" ? [...value].slice(0, max).join("") : "");
+
+function parsePick(input: unknown, fallbackCity: CityName): PickNight | null {
   if (typeof input !== "object" || input === null) return null;
-  const { template, frame, names, message, nights } = input as Record<string, unknown>;
-  const who = line(names, LIMITS.names);
-  const words = line(message, LIMITS.message);
-  if (!who || !words || !has(TEMPLATES, template) || !has(FRAMES, frame)) return null;
-  if (!Array.isArray(nights) || nights.length > LIMITS.nights + 1) return null;
+  const raw = input as Record<string, unknown>;
+  if (typeof raw["id"] !== "string" || !raw["id"] || !isSure(raw["sure"]) || !isDate(raw["date"])) return null;
+  const pick: PickNight = {
+    id: raw["id"],
+    caption: clip(raw["caption"], LIMITS.caption),
+    sure: raw["sure"],
+    date: raw["date"],
+    city: isCity(raw["city"]) ? raw["city"] : fallbackCity,
+    note: clip(raw["note"], LIMITS.note),
+  };
+  if (isTime(raw["hour"])) pick.hour = raw["hour"];
+  if (raw["soft"] === true) pick.soft = true;
+  return pick;
+}
 
-  const parsed: Night[] = [];
-  for (const one of nights) {
-    const night = parseNight(one, TEMPLATES[template].moments, fresh);
-    if (!night || parsed.some((other) => other.moment === night.moment)) return null;
-    parsed.push(night);
+/** Parses untrusted browser storage into a valid DraftState. */
+export function parseDraft(input: unknown, fallbackWho: WhoId = "aku"): DraftState {
+  const base = blankDraft(fallbackWho);
+  if (typeof input !== "object" || input === null) return base;
+  const raw = input as Record<string, unknown>;
+  const city = isCity(raw["city"]) ? raw["city"] : base.city;
+  const picks: PickNight[] = [];
+  if (Array.isArray(raw["picks"])) {
+    for (const item of raw["picks"]) {
+      const parsed = parsePick(item, city);
+      if (parsed && !picks.some((other) => other.id === parsed.id)) picks.push(parsed);
+    }
   }
-  parsed.sort((a, b) => instant(a) - instant(b));
+  return {
+    who: isWho(raw["who"]) ? raw["who"] : base.who,
+    born: isDate(raw["born"]) ? raw["born"] : "",
+    city,
+    page: typeof raw["page"] === "number" && Number.isInteger(raw["page"]) && raw["page"] >= 0 ? raw["page"] : 0,
+    picks,
+    title: clip(raw["title"], LIMITS.title),
+    message: clip(raw["message"], LIMITS.message),
+  };
+}
 
-  const again = parsed.findIndex((night) => night.moment === "ketemu_lagi");
-  const past = parsed.length - (again < 0 ? 0 : 1);
-  if (past < 1 || past > LIMITS.nights) return null;
-  // The video ends on the reunion, so nothing may come after it.
-  if (again >= 0 && again !== parsed.length - 1) return null;
-  return { template, frame, names: who, message: words, nights: parsed };
+export const defaultTitle = (who: WhoId) => WHO[who].label;
+export const defaultMessage = (who: WhoId) =>
+  who === "aku" ? "makasih udah bertahan sejauh ini" : "makasih udah jadi langitku";
+
+export const hasUsableBirth = (born: string, now = new Date()) =>
+  isDate(born) && born < now.toISOString().slice(0, 10);
+
+/** Turns a browser draft into the StoryRequest the sky engine renders, or null when birth date is missing/invalid. */
+export function draftToRequest(draft: DraftState, now = new Date()): StoryRequest | null {
+  const today = now.toISOString().slice(0, 10);
+  if (!hasUsableBirth(draft.born, now)) return null;
+  const pronoun = WHO[draft.who].pronoun;
+  const me = draft.who === "aku";
+  const birth = nightDate(draft.born, draft.city);
+  const birthNight: StoryNight = {
+    date: draft.born,
+    time: "20:00",
+    city: draft.city,
+    moment: me ? "malam aku lahir" : `malam ${pronoun} lahir`,
+    note: `${formatDateId(draft.born, { weekday: "long" })} malam, ${moonPhaseId(birth).label}`,
+    glow: "auto",
+  };
+
+  const extra = [...draft.picks]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((pick): StoryNight => {
+      const base: StoryNight = {
+        date: pick.date,
+        time: pick.hour ?? "20:00",
+        city: pick.city,
+        moment: pick.caption.trim() || "malam itu",
+        note: pick.note.trim(),
+        glow: "auto",
+        ...(pick.soft ? { soft: true } : {}),
+      };
+      if (pick.sure === "tahun") return { ...base, about: `sekitar ${pick.date.slice(0, 4)}` };
+      if (pick.sure === "bulan") {
+        const [year = 2000, month = 1] = pick.date.split("-").map(Number);
+        const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+        const monthStart = `${pick.date.slice(0, 7)}-01`;
+        return {
+          ...base,
+          date: monthStart < draft.born ? draft.born : monthStart,
+          until: monthEnd > today ? today : monthEnd,
+        };
+      }
+      return base;
+    });
+
+  return {
+    who: pronoun,
+    born: draft.born,
+    names: draft.title.trim() || defaultTitle(draft.who),
+    message: draft.message.trim() || defaultMessage(draft.who),
+    nights: [birthNight, ...extra],
+  };
 }
