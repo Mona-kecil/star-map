@@ -1,8 +1,8 @@
 # Sky Rewind
 
-Sky Rewind sells a personalised night-sky video as a digital gift in Indonesia. A buyer picks one to three past nights, and may add a night still to come. They watch a free watermarked preview, pay through DOKU, and the clean vertical video, 17 to 25 seconds long, unlocks in the browser. The site is at https://skyrewind.monosodiums.com.
+Sky Rewind makes a personalised open night-sky video with music as a digital gift in Indonesia. A buyer picks a birth night and any extra nights that matter to them, watches a live preview of the real sky reflected over a quiet lake, pays through DOKU, and exports the clean vertical video directly in their browser. The site is at https://skyrewind.monosodiums.com.
 
-Astro builds static pages into `dist`. A Cloudflare Worker in `src/worker` answers `/api` and keeps orders in D1. The contract between them is `src/lib/api.ts` and `src/lib/video.ts`. `src/sky/timeline.ts` holds the video's running order, which is also where its length comes from. The look is a Y2K photobox: `src/sky/booth.ts` draws the curtain, stickers and strip frames, `src/sky/photo.ts` the photo of one night, and `src/sky/sky.ts` puts them in motion.
+Astro builds static pages into `dist`. Everything personal—birth date, chosen nights, names, messages, and the rendered video—stays inside the buyer's browser (`localStorage` and `IndexedDB`) and never touches the server. A Cloudflare Worker in `src/worker` handles `/api` and keeps zero-PII order state in D1 (`code`, `amount`, an HMAC-SHA256 `rate_key`, payment `status`, `channel`, ad `source`, and anonymous PostHog `visitor` id). The buyer's email is forwarded straight to DOKU for checkout and receipt and is never stored in D1. The contract between the pages and Worker is `src/lib/api.ts` and `src/lib/video.ts`.
 
 ## Run
 
@@ -50,17 +50,17 @@ Never put sandbox keys on the live site. A sandbox payment costs nothing, so any
 
 The Worker sends DOKU the address `/api/doku` for payment notifications with each order. Set the same path as the notification URL in DOKU's Back Office.
 
-Cloudflare Bot Fight Mode blocks DOKU's messages on `monosodiums.com`, so it is off for the whole domain since 28 December 2026. In case it is turned on again, the messages go to the Worker's own address, which is one more secret:
+`workers_dev` is `false` in `wrangler.jsonc` while Cloudflare Access guards the custom domain. Cloudflare Bot Fight Mode blocks DOKU's messages on `monosodiums.com`, so it is off for the whole domain since 28 December 2026. If Bot Fight Mode is ever turned on again, re-enable `workers_dev` and set one more secret so notifications route there:
 
     pnpm wrangler secret put DOKU_NOTIFY_ORIGIN   # https://star-map.<account subdomain>.workers.dev
 
-A Cloudflare rate limiting rule allows 10 requests to `/api/order` per 10 seconds from one address.
+A Cloudflare rate limiting rule allows 10 requests to `/api/order` per 10 seconds from one address, and the Worker caps each email at 10 pending orders per hour via the HMAC-SHA256 `rate_key`.
 
 DOKU sends nothing until every payment method has a notification URL in its Back Office. If a message is lost, the video page asks DOKU itself, so an order still unlocks when the buyer comes back within 30 days.
 
 ## Analytics
 
-Names, messages, emails and order codes never go to PostHog. Neither do exact dates. The events and the only properties they may carry are listed in `src/lib/api.ts`. The video link carries the order code, so the pages remove it from every address before sending.
+Names, messages, emails, order codes and exact dates never go to PostHog. The events and the only properties they may carry are listed in `src/lib/api.ts`. The video link carries the order code, so the pages remove it from every address before sending.
 
 The deploy passes the PostHog key and host to the Worker too, which reports each sale. Do not set `POSTHOG_KEY` or `POSTHOG_HOST` as Worker secrets.
 
@@ -68,4 +68,6 @@ The deploy passes the PostHog key and host to the Worker too, which reports each
 
 - Stars and constellation lines: d3-celestial, BSD-3-Clause (`src/data/LICENSE-d3-celestial`)
 - Sky positions: Astronomy Engine, MIT
-- Fonts: Bagel Fat One, Figtree and DotGothic16, SIL OFL 1.1 (`public/fonts`)
+- Milky Way and Moon maps: NASA Scientific Visualization Studio (`src/assets/nasa`)
+- In-browser video and audio encoding: Mediabunny, MPL-2.0
+- Fonts: Young Serif and Instrument Sans, SIL OFL 1.1 (`public/fonts`)

@@ -1,10 +1,10 @@
 ---
-import "../components/controls.css";
 import Page from "../layouts/Page.astro";
 ---
 
 <Page title="Halaman gak ketemu, Sky Rewind" description="Halaman ini gak ada." noindex>
   <main>
+    <p class="code">404</p>
     <h1>Halaman ini gak ketemu</h1>
     <p>Mungkin linknya kepotong. Balik aja ke depan, langitnya masih di sana.</p>
     <a class="btn" href="/">
@@ -23,7 +23,32 @@ import Page from "../layouts/Page.astro";
     text-align: center;
     padding: 24px;
   }
+  .code {
+    color: var(--gold);
+    font: 600 0.85rem/1 var(--body);
+    letter-spacing: 0.16em;
+  }
+  h1 {
+    font-size: clamp(1.9rem, 5vw, 2.5rem);
+    line-height: 1.15;
+  }
   p {
     color: var(--soft);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    margin-top: 4px;
+    padding: 0 24px;
+    border-radius: 999px;
+    background: var(--gold);
+    color: var(--page);
+    font: 600 0.95rem/1 var(--body);
+    text-decoration: none;
+  }
+  .btn:hover {
+    opacity: 0.92;
   }
 </style>
